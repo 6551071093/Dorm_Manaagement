@@ -30,6 +30,7 @@ partial class FrmMain
     private ToolStripMenuItem mnuReadings = null!;
     private ToolStripMenuItem mnuReports = null!;
     private ToolStripMenuItem mnuReportSummary = null!;
+    private ToolStripMenuItem mnuReportPrint = null!;
     private ToolStripMenuItem mnuWindows = null!;
     private ToolStripMenuItem mnuCloseTab = null!;
     private ToolStripMenuItem mnuDashboard = null!;
@@ -83,6 +84,7 @@ partial class FrmMain
         mnuReadings = new ToolStripMenuItem();
         mnuReports = new ToolStripMenuItem();
         mnuReportSummary = new ToolStripMenuItem();
+        mnuReportPrint = new ToolStripMenuItem();
         mnuWindows = new ToolStripMenuItem();
         mnuCloseTab = new ToolStripMenuItem();
         mnuDashboard = new ToolStripMenuItem();
@@ -162,10 +164,13 @@ partial class FrmMain
         mnuReadings.Click += Utilities_Click;
         mnuReports.Name = "mnuReports";
         mnuReports.Text = "Thống kê";
-        mnuReports.DropDownItems.AddRange(new ToolStripItem[] { mnuReportSummary });
+        mnuReports.DropDownItems.AddRange(new ToolStripItem[] { mnuReportSummary, mnuReportPrint });
         mnuReportSummary.Name = "mnuReportSummary";
-        mnuReportSummary.Text = "Thống kê tổng hợp";
+        mnuReportSummary.Text = "Biểu đồ Dashboard";
         mnuReportSummary.Click += Reports_Click;
+        mnuReportPrint.Name = "mnuReportPrint";
+        mnuReportPrint.Text = "Báo cáo && In ấn";
+        mnuReportPrint.Click += ReportDetails_Click;
         mnuWindows.Name = "mnuWindows";
         mnuWindows.Text = "Cửa sổ";
         mnuWindows.DropDownItems.AddRange(new ToolStripItem[] { mnuCloseTab, mnuDashboard });
