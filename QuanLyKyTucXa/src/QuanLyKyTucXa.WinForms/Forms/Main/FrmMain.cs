@@ -9,6 +9,8 @@ using Microsoft.EntityFrameworkCore;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.WinForms.Forms.Residents;
 using QuanLyKyTucXa.WinForms.Forms.Rooms;
+using QuanLyKyTucXa.WinForms.Forms.Invoices;
+using QuanLyKyTucXa.WinForms.Forms.Utilities;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Main;
 
@@ -52,8 +54,8 @@ public partial class FrmMain : Form
         btnNavRegistration.Click += (_, _) => ShowRegistration();
         btnNavLookup.Click += (_, _) => ShowLookup();
         btnNavApprovals.Click += (_, _) => ShowApprovals();
-        btnNavInvoices.Click += (_, _) => ShowComingSoon("Hóa đơn");
-        btnNavUtilities.Click += (_, _) => ShowComingSoon("Điện nước");
+        btnNavInvoices.Click += (_, _) => ShowInvoices();
+        btnNavUtilities.Click += (_, _) => ShowUtilities();
         btnNavIncidents.Click += (_, _) => ShowComingSoon("Sự cố");
         btnNavReports.Click += (_, _) => ShowComingSoon("Thống kê");
         btnOpenStudents.Click += (_, _) => ShowStudents();
@@ -222,8 +224,8 @@ public partial class FrmMain : Form
         var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Color.White, Padding = new Padding(0, 2, 0, 0) };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50)); actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         actions.Controls.Add(MakeQuickAction("＋  Xếp phòng", () => ShowRooms()), 0, 0);
-        actions.Controls.Add(MakeQuickAction("ϟ  Nhập điện nước", () => ShowComingSoon("Điện nước")), 1, 0);
-        actions.Controls.Add(MakeQuickAction("▤  Lập hóa đơn", () => ShowComingSoon("Hóa đơn")), 0, 1);
+        actions.Controls.Add(MakeQuickAction("ϟ  Nhập điện nước", () => ShowUtilities()), 1, 0);
+        actions.Controls.Add(MakeQuickAction("▤  Lập hóa đơn", () => ShowInvoices()), 0, 1);
         actions.Controls.Add(MakeQuickAction("⇩  Xuất Excel", () => ShowComingSoon("Xuất Excel")), 1, 1);
         layout.Controls.Add(actions, 0, 1); card.Controls.Add(layout); return card;
     }
@@ -580,16 +582,22 @@ public partial class FrmMain : Form
     {
         if (_session?.IsStudent == true) { ShowPersonal("Hóa đơn"); return; }
         if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmHoaDon(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Hóa đơn", "Quản lý hóa đơn và thu tiền");
         SelectNav(btnNavInvoices);
-        ShowComingSoon("Hóa đơn");
+        SetStatus("Sẵn sàng - Hóa đơn");
     }
 
     private void ShowUtilities()
     {
         if (_session?.IsStudent == true) { ShowPersonal("Hóa đơn"); return; }
         if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmChiSoDienNuoc(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Điện nước", "Chốt chỉ số điện nước phòng");
         SelectNav(btnNavUtilities);
-        ShowComingSoon("Điện nước");
+        SetStatus("Sẵn sàng - Điện nước");
     }
 
     private void ShowIncidents()
@@ -610,7 +618,11 @@ public partial class FrmMain : Form
     private void ShowPrices()
     {
         if (!RequireUi(AppPermission.Staff)) return;
-        ShowComingSoon("Bảng giá và dịch vụ");
+        var form = new FrmBangGia(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Bảng giá", "Biểu phí dịch vụ ký túc xá");
+        SelectNav(btnNavUtilities);
+        SetStatus("Sẵn sàng - Bảng giá");
     }
 
     private void ShowChild(Form child, string title, string subtitle)
