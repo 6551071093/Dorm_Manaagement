@@ -7,6 +7,8 @@ using System.Linq;
 using System.Windows.Forms;
 using Microsoft.EntityFrameworkCore;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
+using QuanLyKyTucXa.WinForms.Forms.Incidents;
+using QuanLyKyTucXa.WinForms.Forms.Reports;
 using QuanLyKyTucXa.WinForms.Forms.Residents;
 using QuanLyKyTucXa.WinForms.Forms.Rooms;
 using QuanLyKyTucXa.WinForms.Forms.Invoices;
@@ -56,8 +58,8 @@ public partial class FrmMain : Form
         btnNavApprovals.Click += (_, _) => ShowApprovals();
         btnNavInvoices.Click += (_, _) => ShowInvoices();
         btnNavUtilities.Click += (_, _) => ShowUtilities();
-        btnNavIncidents.Click += (_, _) => ShowComingSoon("Sự cố");
-        btnNavReports.Click += (_, _) => ShowComingSoon("Thống kê");
+        btnNavIncidents.Click += (_, _) => ShowIncidents();
+        btnNavReports.Click += (_, _) => ShowReports();
         btnOpenStudents.Click += (_, _) => ShowStudents();
         btnOpenRooms.Click += (_, _) => ShowRooms();
         btnOpenRegistration.Click += (_, _) => ShowRegistration();
@@ -604,15 +606,33 @@ public partial class FrmMain : Form
     {
         if (_session?.IsStudent == true) { ShowPersonal("Sự cố"); return; }
         if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmSuCo(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Sự cố", "Tiếp nhận và xử lý sự cố cơ sở vật chất");
         SelectNav(btnNavIncidents);
-        ShowComingSoon("Sự cố");
+        SetStatus("Sẵn sàng - Quản lý sự cố");
     }
 
     private void ShowReports()
     {
         if (!RequireUi(AppPermission.ViewReports)) return;
+        var form = new DashboardForm(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        form.OpenReportsRequested += (_, _) => ShowReportDetails();
+        ShowChild(form, "Thống kê", "Biểu đồ tỷ lệ lấp đầy & doanh thu 12 tháng");
         SelectNav(btnNavReports);
-        ShowComingSoon("Thống kê");
+        SetStatus("Sẵn sàng - Dashboard thống kê");
+    }
+
+    private void ShowReportDetails()
+    {
+        if (!RequireUi(AppPermission.ViewReports)) return;
+        var form = new FrmBaoCao(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        form.OpenDashboardRequested += (_, _) => ShowReports();
+        ShowChild(form, "Báo cáo & In ấn", "Báo cáo tổng hợp, xuất Excel và in hóa đơn");
+        SelectNav(btnNavReports);
+        SetStatus("Sẵn sàng - Báo cáo & In ấn");
     }
 
     private void ShowPrices()

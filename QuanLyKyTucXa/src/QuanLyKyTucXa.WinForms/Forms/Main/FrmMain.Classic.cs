@@ -2,7 +2,9 @@ using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.WinForms.Forms.Users;
 using System.Globalization;
 using System.Windows.Forms;
+using QuanLyKyTucXa.WinForms.Forms.Incidents;
 using QuanLyKyTucXa.WinForms.Forms.Invoices;
+using QuanLyKyTucXa.WinForms.Forms.Reports;
 using QuanLyKyTucXa.WinForms.Forms.Residents;
 using QuanLyKyTucXa.WinForms.Forms.Rooms;
 using QuanLyKyTucXa.WinForms.Forms.Utilities;
@@ -38,9 +40,10 @@ public partial class FrmMain
     private void Lookup_Click(object? sender, EventArgs e) => ShowLookup();
     private void Approve_Click(object? sender, EventArgs e) => ShowApprovals();
     private void Invoices_Click(object? sender, EventArgs e) => ShowInvoices();
-    private void Incidents_Click(object? sender, EventArgs e) => ShowComingSoon("Sự cố");
+    private void Incidents_Click(object? sender, EventArgs e) => ShowIncidents();
     private void Utilities_Click(object? sender, EventArgs e) => ShowUtilities();
-    private void Reports_Click(object? sender, EventArgs e) => ShowComingSoon("Thống kê");
+    private void Reports_Click(object? sender, EventArgs e) => ShowReports();
+    private void ReportDetails_Click(object? sender, EventArgs e) => ShowReportDetails();
     private void Towers_Click(object? sender, EventArgs e) => ShowTowers();
     private void Beds_Click(object? sender, EventArgs e) => ShowBeds();
     private void Prices_Click(object? sender, EventArgs e) => ShowPrices();
@@ -80,6 +83,9 @@ public partial class FrmMain
         if (_activeChild is FrmHoaDon invoices) { await invoices.RefreshViewAsync(); return; }
         if (_activeChild is FrmChiSoDienNuoc utilities) { await utilities.RefreshViewAsync(); return; }
         if (_activeChild is FrmBangGia prices) { await prices.RefreshViewAsync(); return; }
+        if (_activeChild is FrmSuCo incidents) { await incidents.RefreshViewAsync(); return; }
+        if (_activeChild is DashboardForm dashboard) { await dashboard.RefreshViewAsync(); return; }
+        if (_activeChild is FrmBaoCao reports) { await reports.RefreshViewAsync(); return; }
         var refresh = FindControls<Button>(_activeChild).FirstOrDefault(b => b.Name == "btnLamMoi");
         if (refresh is not null) refresh.PerformClick();
         else SetStatus("Sẵn sàng");
