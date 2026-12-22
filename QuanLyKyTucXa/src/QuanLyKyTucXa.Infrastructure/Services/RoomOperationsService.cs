@@ -151,11 +151,16 @@ public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSessi
         await tx.CommitAsync();
     }
 
-    public async Task<List<ContractRoomRow>> GetContractsAsync(string? keyword = null)
+    public async Task<List<ContractRoomRow>> GetContractsAsync(
+        string? keyword = null, string? towerId = null, string? status = null)
     {
         await using var db = createDb();
         await AuthPolicy.RequireAsync(db, session, AppPermission.ManageRooms);
         var query = db.HopDongs.AsNoTracking().AsQueryable();
+        if (!string.IsNullOrWhiteSpace(towerId))
+            query = query.Where(x => x.MaGiuongNavigation.MaPhongNavigation.MaToa == towerId);
+        if (!string.IsNullOrWhiteSpace(status))
+            query = query.Where(x => x.TrangThai == status);
         if (!string.IsNullOrWhiteSpace(keyword))
         {
             var key = keyword.Trim();
