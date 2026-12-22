@@ -1,4 +1,5 @@
-using QuanLyKyTucXa.Helpers;
+using Serilog;
+using QuanLyKyTucXa.WinForms.Helpers;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
@@ -57,7 +58,18 @@ public sealed class FrmSuCo : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         BuildUi();
-        UITheme.Apply(this);
+        StandardPageStyle.StylePageForm(this);
+        StandardPageStyle.StyleGrid(_dgvSuCo, DeviceDpi);
+        _lblTitle.Font = StandardPageStyle.CreateTitleFont();
+        _lblTitle.ForeColor = StandardPageStyle.TitleColor;
+        _lblCount.Font = StandardPageStyle.CreateBodyFont();
+        _lblCount.ForeColor = StandardPageStyle.MutedColor;
+        StandardPageStyle.StylePrimaryButton(_btnTim, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnLamMoi, DeviceDpi);
+        StandardPageStyle.StylePrimaryButton(_btnThem, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnXuLy, DeviceDpi);
+        StandardPageStyle.StyleDangerButton(_btnXoa, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnDong, DeviceDpi);
         Load += async (_, _) => await RefreshViewAsync();
     }
 
@@ -234,8 +246,9 @@ public sealed class FrmSuCo : Form
         {
             MessageBox.Show(this, ex.Message, "Sự cố", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
-        catch (Exception)
+        catch (Exception ex)
         {
+            Log.Error(ex, "Không tải được danh sách sự cố");
             MessageBox.Show(this, "Không tải được danh sách sự cố từ cơ sở dữ liệu.", "Sự cố", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally

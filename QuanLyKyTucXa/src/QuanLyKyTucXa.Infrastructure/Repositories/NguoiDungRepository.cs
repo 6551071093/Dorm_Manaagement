@@ -22,6 +22,13 @@ public sealed class NguoiDungRepository(Func<AppDbContext> createDb)
 
     private static async Task<LoginState> LockStateAsync(AppDbContext db, int userId)
     {
+        await using (var check = db.Database.GetDbConnection().CreateCommand())
+        {
+            check.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
+            check.CommandText = "SELECT CASE WHEN OBJECT_ID(N'dbo.TaiKhoanDangNhap', N'U') IS NOT NULL THEN 1 ELSE 0 END";
+            if (Convert.ToInt32(await check.ExecuteScalarAsync()) != 1)
+                throw new InvalidOperationException("Database chưa có bảng dbo.TaiKhoanDangNhap. Hãy chạy script database/scripts/05_UpdateSchema_Catalog.sql trên QuanLyKTXDB.");
+        }
         await using var command = db.Database.GetDbConnection().CreateCommand();
         command.Transaction = db.Database.CurrentTransaction!.GetDbTransaction();
         command.CommandText = "SELECT SoLanSai, BiKhoa FROM dbo.TaiKhoanDangNhap WITH (UPDLOCK, HOLDLOCK) WHERE MaNguoiDung = @id";

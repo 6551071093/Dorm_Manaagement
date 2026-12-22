@@ -1,6 +1,8 @@
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
+using QuanLyKyTucXa.WinForms.Helpers;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Utilities;
 
@@ -42,6 +44,7 @@ public sealed class FrmChiSoDienNuoc : Form
         Padding = new Padding(10, 5, 10, 0),
         ForeColor = Color.FromArgb(65, 80, 100)
     };
+    private readonly Label _lblCount = new() { AutoSize = true, Text = "0 bản ghi" };
     private readonly DataGridView _grid = new()
     {
         Dock = DockStyle.Fill,
@@ -92,13 +95,13 @@ public sealed class FrmChiSoDienNuoc : Form
 
     private void BuildUi()
     {
-        var toolbar = new FlowLayoutPanel
+        StandardPageStyle.StyleGrid(_grid, DeviceDpi);
+        var filterFlow = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(8, 6, 8, 6),
-            WrapContents = true
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), 0, 0)
         };
 
         _monthFilter.Items.Add("Tất cả tháng");
@@ -139,14 +142,34 @@ public sealed class FrmChiSoDienNuoc : Form
         _grid.DataBindingComplete += (_, _) => FormatGridColumns();
         _grid.SelectionChanged += (_, _) => UpdateActionButtons();
 
-        toolbar.Controls.AddRange([
-            _towerFilter, _roomFilter, _monthFilter, _yearFilter, _find,
-            _add, _edit, _delete, _prices, _refresh, _close
-        ]);
+        _towerFilter.Margin = _roomFilter.Margin = _monthFilter.Margin = _yearFilter.Margin =
+            new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        StandardPageStyle.StylePrimaryButton(_find, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_refresh, DeviceDpi);
+        StandardPageStyle.StylePrimaryButton(_add, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_edit, DeviceDpi);
+        StandardPageStyle.StyleDangerButton(_delete, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_prices, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_close, DeviceDpi);
+        _find.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        _refresh.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), 0, 0);
 
-        Controls.Add(_grid);
-        Controls.Add(_rateBanner);
-        Controls.Add(toolbar);
+        filterFlow.Controls.AddRange([_towerFilter, _roomFilter, _monthFilter, _yearFilter, _find, _refresh]);
+
+        var body = new Panel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack };
+        _rateBanner.Font = StandardPageStyle.CreateBodyFont();
+        _rateBanner.Height = StandardPageStyle.Px(32, DeviceDpi);
+        _rateBanner.ForeColor = StandardPageStyle.MutedColor;
+        body.Controls.Add(_grid);
+        body.Controls.Add(_rateBanner);
+
+        StandardPageStyle.CreateFourRowShell(
+            this,
+            "Quản lý chỉ số điện nước",
+            filterFlow,
+            body,
+            _lblCount,
+            [_close, _prices, _delete, _edit, _add]);
     }
 
     private void FormatGridColumns()

@@ -408,7 +408,8 @@ public sealed class HoaDonService(Func<AppDbContext> createDb, AuthSession? sess
 
         var dienTieuThu = reading.ChiSoDienCuoi - reading.ChiSoDienDau;
         var nuocTieuThu = reading.ChiSoNuocCuoi - reading.ChiSoNuocDau;
-        var rates = await DienNuocService.ReadActiveUtilityRatesAsync(db);
+        var periodEnd = new DateOnly(nam, thang, DateTime.DaysInMonth(nam, thang));
+        var rates = await DienNuocService.ReadActiveUtilityRatesAsync(db, periodEnd);
 
         if (dienTieuThu > 0 && rates.ElectricityPrice <= 0)
             throw new InvalidOperationException("Chưa có đơn giá Tiền điện đang áp dụng trong Bảng giá.");
@@ -438,7 +439,10 @@ public sealed class HoaDonService(Func<AppDbContext> createDb, AuthSession? sess
                 {
                     h.MaHoaDon,
                     h.TrangThai,
-                    HasPayments = h.ThanhToans.Any()
+                    h.GhiChu,
+                    HasPayments = h.ThanhToans.Any(),
+                    HasStandardLines = h.ChiTietHoaDons.Any(c =>
+                        c.LoaiTien == "Tiền phòng" || c.LoaiTien == "Tiền điện" || c.LoaiTien == "Tiền nước")
                 })
                 .SingleOrDefaultAsync();
 
@@ -446,6 +450,42 @@ public sealed class HoaDonService(Func<AppDbContext> createDb, AuthSession? sess
             {
                 if (existing.TrangThai != "Hủy")
                 {
+                    if (!existing.HasStandardLines)
+                    {
+                        // Hóa đơn bồi thường (BT-...) cùng kỳ: gộp bổ sung dòng Tiền phòng + Điện nước,
+                        // giữ nguyên các dòng bồi thường và ThanhToan đã thu để Trigger SQL tính lại TongTien/ConNo.
+                        var mergedNote = string.IsNullOrWhiteSpace(existing.GhiChu)
+                            ? periodNote
+                            : existing.GhiChu.Contains(periodNote, StringComparison.OrdinalIgnoreCase)
+                                ? existing.GhiChu
+                                : $"{existing.GhiChu} | {periodNote}";
+                        if (mergedNote.Length > 255) mergedNote = mergedNote[..255];
+
+                        await db.HoaDons
+                            .Where(h => h.MaHoaDon == existing.MaHoaDon)
+                            .ExecuteUpdateAsync(s => s
+                                .SetProperty(h => h.MaPhong, roomId)
+                                .SetProperty(h => h.HanThanhToan, hanThanhToan)
+                                .SetProperty(h => h.GhiChu, mergedNote));
+
+                        AddStandardDetailLines(
+                            db,
+                            existing.MaHoaDon,
+                            contract.TienPhongThang,
+                            dienTieuThu,
+                            rates.ElectricityPrice,
+                            electricShare,
+                            nuocTieuThu,
+                            rates.WaterPrice,
+                            waterShare,
+                            studentCount);
+
+                        await db.SaveChangesAsync();
+                        updated++;
+                        messages.Add($"{existing.MaHoaDon} ({contract.MaSv}): đã gộp bổ sung tiền phòng và điện nước vào hóa đơn hiện có.");
+                        continue;
+                    }
+
                     if (existing.HasPayments || existing.TrangThai == "Đã thanh toán")
                     {
                         skippedPaid++;
@@ -458,9 +498,10 @@ public sealed class HoaDonService(Func<AppDbContext> createDb, AuthSession? sess
                         continue;
                     }
 
-                    // Cập nhật lại các dòng chi tiết chuẩn, giữ nguyên khoản bồi thường tài sản nếu có.
+                    // Chỉ xóa 3 dòng tự động; bảo toàn khoản bồi thường tài sản và mọi phụ phí thêm tay.
                     await db.ChiTietHoaDons
-                        .Where(c => c.MaHoaDon == existing.MaHoaDon && c.LoaiTien != "Bồi thường tài sản phòng")
+                        .Where(c => c.MaHoaDon == existing.MaHoaDon
+                            && (c.LoaiTien == "Tiền phòng" || c.LoaiTien == "Tiền điện" || c.LoaiTien == "Tiền nước"))
                         .ExecuteDeleteAsync();
 
                     await db.HoaDons

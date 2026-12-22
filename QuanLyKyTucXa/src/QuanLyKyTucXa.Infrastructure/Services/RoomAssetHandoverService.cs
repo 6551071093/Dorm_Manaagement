@@ -109,7 +109,7 @@ internal static class RoomAssetHandoverStore
         await using var command = await CreateCommandAsync(db, """
             SELECT TOP (1) MaBienBan,NgayLap
             FROM dbo.BienBanBanGiao
-            WHERE MaHopDong=@contract AND MaPhong=@room AND LoaiBienBan IN (N'Nhận phòng',N'Chuyển phòng')
+            WHERE MaHopDong=@contract AND MaPhong=@room AND LoaiBienBan = N'Nhận phòng'
             ORDER BY NgayLap DESC,MaBienBan DESC;
             """);
         AddParameter(command, "@contract", contractId);
@@ -135,7 +135,7 @@ internal static class RoomAssetHandoverStore
         var items = new List<HandoverAssetLine>();
         while (await detailReader.ReadAsync())
             items.Add(new HandoverAssetLine(detailReader.GetString(0), detailReader.GetInt32(1), detailReader.GetInt32(2),
-                detailReader.GetString(3), detailReader.GetString(4), detailReader.GetDecimal(5), detailReader.IsDBNull(6) ? null : detailReader.GetString(6)));
+                detailReader.GetString(3), detailReader.GetString(4), 0m, detailReader.IsDBNull(6) ? null : detailReader.GetString(6)));
         return new HandoverChecklist(contractId, roomId, bedId, true, date, items);
     }
 

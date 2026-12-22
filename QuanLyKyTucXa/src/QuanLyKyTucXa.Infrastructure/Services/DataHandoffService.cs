@@ -14,7 +14,7 @@ public sealed record DataHandoffResult(int Tables, int Rows);
 public sealed class DataHandoffService(Func<AppDbContext> createDb, AuthSession session)
 {
     // Thứ tự chèn theo khóa ngoại. Xóa theo thứ tự ngược lại.
-    private static readonly string[] Tables = ["NguoiDung", "ToaNha", "SinhVien", "Phong", "Giuong", "DangKyKtx", "HopDong", "BangGia", "ChiSoDienNuoc", "SuCo", "HoaDon", "ChiTietHoaDon", "ThanhToan", "DanhMucKhoa", "DanhMucNganh", "DanhMucLop"];
+    private static readonly string[] Tables = ["NguoiDung", "ToaNha", "SinhVien", "Phong", "Giuong", "DangKyKtx", "HopDong", "TaiSanPhong", "BienBanBanGiao", "ChiTietBienBanBanGiao", "BangGia", "ChiSoDienNuoc", "SuCo", "HoaDon", "ChiTietHoaDon", "ThanhToan", "DanhMucKhoa", "DanhMucNganh", "DanhMucLop"];
     private sealed record Column(string Name, bool Identity, bool PrimaryKey);
     private static string Quote(string name) => "[" + name.Replace("]", "]]") + "]";
 
@@ -44,10 +44,11 @@ public sealed class DataHandoffService(Func<AppDbContext> createDb, AuthSession 
                 await writer.WriteLineAsync("-- Mã SV, tên, lớp, phòng, đơn, hợp đồng và trạng thái giữ nguyên.");
                 await writer.WriteLineAsync("-- CCCD/SĐT/email/địa chỉ/ngày sinh được thay bằng dữ liệu demo; mật khẩu và mã khôi phục gốc KHÔNG được xuất.");
                 await writer.WriteLineAsync("-- Tài khoản demo: Admin@123 cho Admin; NhanVien@123 cho Nhân viên; SinhVien@123 cho Sinh viên.");
+                await writer.WriteLineAsync("USE [QuanLyKTXDB];");
                 await writer.WriteLineAsync("SET XACT_ABORT ON; SET NOCOUNT ON; DECLARE @SnapshotIdentity nvarchar(300) = NULL;");
                 await writer.WriteLineAsync("BEGIN TRY BEGIN TRANSACTION;");
                 foreach (var table in Tables)
-                    await writer.WriteLineAsync($"IF OBJECT_ID(N'dbo.{table}', N'U') IS NULL THROW 51100, N'Thiếu bảng {table}. Hãy chạy cấu trúc database và script 05_UpdateSchema_Catalog.sql trước.', 1;");
+                    await writer.WriteLineAsync($"IF OBJECT_ID(N'dbo.{table}', N'U') IS NULL THROW 51100, N'Thiếu bảng {table}. Hãy chạy cấu trúc database, script 05_UpdateSchema_Catalog.sql và 07_UpdateSchema_RoomAssetsHandover.sql trước.', 1;");
                 foreach (var table in Tables)
                     await writer.WriteLineAsync($"DISABLE TRIGGER ALL ON dbo.{Quote(table)};");
                 await writer.WriteLineAsync("IF OBJECT_ID(N'dbo.TaiKhoanKhoiPhuc',N'U') IS NOT NULL EXEC(N'DELETE dbo.TaiKhoanKhoiPhuc');");

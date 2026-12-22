@@ -228,7 +228,7 @@ public partial class FrmMain : Form
         actions.Controls.Add(MakeQuickAction("＋  Xếp phòng", () => ShowRooms()), 0, 0);
         actions.Controls.Add(MakeQuickAction("ϟ  Nhập điện nước", () => ShowUtilities()), 1, 0);
         actions.Controls.Add(MakeQuickAction("▤  Lập hóa đơn", () => ShowInvoices()), 0, 1);
-        actions.Controls.Add(MakeQuickAction("⇩  Xuất Excel", () => ShowComingSoon("Xuất Excel")), 1, 1);
+        actions.Controls.Add(MakeQuickAction("⇩  Xuất Excel", () => Export_Click(this, EventArgs.Empty)), 1, 1);
         layout.Controls.Add(actions, 0, 1); card.Controls.Add(layout); return card;
     }
 
@@ -254,7 +254,11 @@ public partial class FrmMain : Form
         {
             var row = new Panel { Width = Math.Max(260, _incidentRows.ClientSize.Width - 25), Height = 48, BackColor = Color.White, Margin = new Padding(0, 0, 0, 2) };
             row.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(227, 234, 245)); e.Graphics.DrawLine(pen, 0, row.Height - 1, row.Width, row.Height - 1); };
-            var priority = incident.MucDoUuTien.Contains("cao", StringComparison.OrdinalIgnoreCase) ? Color.FromArgb(255, 240, 211) : Color.FromArgb(232, 241, 255);
+            var priority = incident.MucDoUuTien.Contains("Khẩn cấp", StringComparison.OrdinalIgnoreCase)
+                ? Color.FromArgb(253, 236, 236)
+                : incident.MucDoUuTien.Contains("Cao", StringComparison.OrdinalIgnoreCase)
+                    ? Color.FromArgb(255, 240, 211)
+                    : Color.FromArgb(232, 241, 255);
             row.Controls.Add(new Label { Text = "⌁", Location = new Point(1, 8), Size = new Size(34, 32), TextAlign = ContentAlignment.MiddleCenter, BackColor = priority, ForeColor = Color.FromArgb(31, 111, 235), Font = new Font("Segoe UI", 12, FontStyle.Bold) });
             row.Controls.Add(new Label { Text = incident.MaPhong, Location = new Point(44, 5), AutoSize = true, ForeColor = Color.FromArgb(14, 34, 64), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold) });
             row.Controls.Add(new Label { Text = incident.TieuDe, Location = new Point(44, 23), AutoSize = true, ForeColor = Color.FromArgb(91, 107, 133), Font = new Font("Segoe UI", 7.5F) });

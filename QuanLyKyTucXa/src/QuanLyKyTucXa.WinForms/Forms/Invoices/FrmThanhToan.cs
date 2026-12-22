@@ -264,6 +264,7 @@ public sealed class FrmThanhToan : Form
 
     private async Task LoadDetailAsync()
     {
+        var shouldLoadQr = false;
         SetBusy(true);
         try
         {
@@ -271,8 +272,7 @@ public sealed class FrmThanhToan : Form
             if (IsDisposed || Disposing) return;
 
             BindDetail(_detail);
-            if (_detail.Invoice.ConNo > 0 && _method.Text == "Chuyển khoản VietQR")
-                await LoadVietQrAsync();
+            shouldLoadQr = _detail.Invoice.ConNo > 0 && _method.Text == "Chuyển khoản VietQR";
         }
         catch (Exception ex)
         {
@@ -288,6 +288,9 @@ public sealed class FrmThanhToan : Form
         {
             if (!IsDisposed && !Disposing) SetBusy(false);
         }
+
+        if (shouldLoadQr && !IsDisposed && !Disposing)
+            _ = LoadVietQrAsync();
     }
 
     private void BindDetail(InvoiceDetailData data)
@@ -382,37 +385,43 @@ public sealed class FrmThanhToan : Form
         _generateQr.Enabled = false;
         _qrStatus.Text = "Đang tải mã VietQR...";
 
-        var result = await _vietQr.LoadQrImageAsync(
-            _bankId.Text,
-            _accountNo.Text,
-            qrAmount,
-            _transferContent.Text,
-            _accountName.Text,
-            token);
-
-        if (IsDisposed || Disposing || token.IsCancellationRequested) return;
-
-        _generateQr.Enabled = _detail is { Invoice.ConNo: > 0 } && _detail.Invoice.TrangThai != "Hủy";
-
-        if (!result.Success || result.ImageBytes is null)
-        {
-            _qrStatus.Text = result.ErrorMessage ?? "Không thể tải mã VietQR.";
-            return;
-        }
-
         try
         {
-            using var ms = new MemoryStream(result.ImageBytes);
-            using var temp = Image.FromStream(ms);
-            var nextImage = new Bitmap(temp);
-            var oldImage = _qrBox.Image;
-            _qrBox.Image = nextImage;
-            oldImage?.Dispose();
-            _qrStatus.Text = $"Quét mã bằng ứng dụng ngân hàng • {qrAmount:N0} đ";
+            var result = await _vietQr.LoadQrImageAsync(
+                _bankId.Text,
+                _accountNo.Text,
+                qrAmount,
+                _transferContent.Text,
+                _accountName.Text,
+                token);
+
+            if (IsDisposed || Disposing || token.IsCancellationRequested) return;
+
+            if (!result.Success || result.ImageBytes is null)
+            {
+                _qrStatus.Text = result.ErrorMessage ?? "Không thể tải mã VietQR.";
+                return;
+            }
+
+            try
+            {
+                using var ms = new MemoryStream(result.ImageBytes);
+                using var temp = Image.FromStream(ms);
+                var nextImage = new Bitmap(temp);
+                var oldImage = _qrBox.Image;
+                _qrBox.Image = nextImage;
+                oldImage?.Dispose();
+                _qrStatus.Text = $"Quét mã bằng ứng dụng ngân hàng • {qrAmount:N0} đ";
+            }
+            catch
+            {
+                _qrStatus.Text = "Dữ liệu ảnh VietQR không hợp lệ. Vẫn có thể thu tiền mặt bình thường.";
+            }
         }
-        catch
+        finally
         {
-            _qrStatus.Text = "Dữ liệu ảnh VietQR không hợp lệ. Vẫn có thể thu tiền mặt bình thường.";
+            if (!IsDisposed && !Disposing && !token.IsCancellationRequested)
+                _generateQr.Enabled = _detail is { Invoice.ConNo: > 0 } && _detail.Invoice.TrangThai != "Hủy";
         }
     }
 
@@ -436,6 +445,7 @@ public sealed class FrmThanhToan : Form
                 "Xác nhận thanh toán", MessageBoxButtons.YesNo, MessageBoxIcon.Question) != DialogResult.Yes)
             return;
 
+        var shouldReloadQr = false;
         SetBusy(true);
         try
         {
@@ -460,8 +470,7 @@ public sealed class FrmThanhToan : Form
                     : $"Đã ghi nhận thu {amount:N0} đ. Còn nợ: {updated.Invoice.ConNo:N0} đ.",
                 "Thanh toán thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
 
-            if (updated.Invoice.ConNo > 0 && _method.Text == "Chuyển khoản VietQR")
-                await LoadVietQrAsync();
+            shouldReloadQr = updated.Invoice.ConNo > 0 && _method.Text == "Chuyển khoản VietQR";
         }
         catch (Exception ex)
         {
@@ -477,6 +486,9 @@ public sealed class FrmThanhToan : Form
         {
             if (!IsDisposed && !Disposing) SetBusy(false);
         }
+
+        if (shouldReloadQr && !IsDisposed && !Disposing)
+            _ = LoadVietQrAsync();
     }
 
     private void SetBusy(bool busy)

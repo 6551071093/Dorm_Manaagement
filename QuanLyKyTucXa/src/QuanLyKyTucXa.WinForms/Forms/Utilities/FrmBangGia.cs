@@ -1,6 +1,8 @@
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
+using QuanLyKyTucXa.WinForms.Helpers;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Utilities;
 
@@ -75,12 +77,13 @@ public sealed class FrmBangGia : Form
 
     private void BuildUi()
     {
-        var toolbar = new FlowLayoutPanel
+        StandardPageStyle.StyleGrid(_grid, DeviceDpi);
+        var filterFlow = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top,
-            Height = 48,
-            Padding = new Padding(8),
-            WrapContents = false
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), 0, 0)
         };
 
         var canConfigure = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
@@ -144,9 +147,25 @@ public sealed class FrmBangGia : Form
         _grid.CellFormatting += FormatGridCell;
         _grid.SelectionChanged += (_, _) => UpdateToggleText();
 
-        toolbar.Controls.AddRange([_search, _statusFilter, _find, _add, _edit, _toggle, _refresh, _close, _count]);
-        Controls.Add(_grid);
-        Controls.Add(toolbar);
+        _search.Margin = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(10, DeviceDpi), 0);
+        _statusFilter.Margin = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(10, DeviceDpi), 0);
+        StandardPageStyle.StylePrimaryButton(_find, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_refresh, DeviceDpi);
+        StandardPageStyle.StylePrimaryButton(_add, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_edit, DeviceDpi);
+        StandardPageStyle.StyleDangerButton(_toggle, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_close, DeviceDpi);
+        _find.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        _refresh.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), 0, 0);
+
+        filterFlow.Controls.AddRange([_search, _statusFilter, _find, _refresh]);
+        StandardPageStyle.CreateFourRowShell(
+            this,
+            "Bảng giá và dịch vụ",
+            filterFlow,
+            _grid,
+            _count,
+            [_close, _toggle, _edit, _add]);
     }
 
     private void FormatGridCell(object? sender, DataGridViewCellFormattingEventArgs e)

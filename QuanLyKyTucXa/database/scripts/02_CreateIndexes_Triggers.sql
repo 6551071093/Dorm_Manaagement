@@ -120,7 +120,8 @@ BEGIN
         SELECT MaHoaDon, SUM(SoTien) AS TotalPaid
         FROM dbo.ThanhToan
         GROUP BY MaHoaDon
-    ) p ON h.MaHoaDon = p.MaHoaDon;
+    ) p ON h.MaHoaDon = p.MaHoaDon
+    WHERE h.TrangThai <> N'Hủy';
 END;
 GO
 
@@ -155,7 +156,8 @@ BEGIN
         SELECT MaHoaDon, SUM(SoTien) AS TotalPaid
         FROM dbo.ThanhToan
         GROUP BY MaHoaDon
-    ) p ON h.MaHoaDon = p.MaHoaDon;
+    ) p ON h.MaHoaDon = p.MaHoaDon
+    WHERE h.TrangThai <> N'Hủy';
 END;
 GO
 

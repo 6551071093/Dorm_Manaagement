@@ -45,7 +45,7 @@ public sealed class VietQrService
 
     private static HttpClient CreateHttpClient()
     {
-        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(15) };
+        var client = new HttpClient { Timeout = TimeSpan.FromSeconds(8) };
         client.DefaultRequestHeaders.UserAgent.ParseAdd("Mozilla/5.0 (Windows NT 10.0; Win64; x64) KtxHome/1.0");
         client.DefaultRequestHeaders.Accept.ParseAdd("application/json,image/png,image/*;q=0.8,*/*;q=0.5");
         return client;

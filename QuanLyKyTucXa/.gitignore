@@ -66,4 +66,5 @@ GEMINI.md
 *.local.sql
 *.local.txt
 appsettings.local.json
-
+# file dư
+spec.md

@@ -1,3 +1,4 @@
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.WinForms.Forms.Users;
 using System.Globalization;
@@ -120,7 +121,8 @@ public partial class FrmMain
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Không thể xuất Excel. " + ex.Message, "Xuất Excel",
+            Log.Error(ex, "Lỗi xuất Excel từ FrmMain");
+            MessageBox.Show(this, "Không thể xuất Excel. Vui lòng thử lại hoặc kiểm tra file đang mở.", "Xuất Excel",
                 MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
@@ -156,8 +158,15 @@ public partial class FrmMain
         if (child is not null) { page.Controls.Remove(child); child.Close(); child.Dispose(); }
         tabWorkspace.TabPages.Remove(page);
         if (page != tabRooms && page != tabStudents) page.Dispose();
-        _activeChild = null;
-        tabWorkspace.SelectedTab = tabDashboard;
+        if (_session?.IsStudent == true)
+        {
+            ShowPersonal();
+        }
+        else
+        {
+            _activeChild = null;
+            tabWorkspace.SelectedTab = tabDashboard;
+        }
     }
 }
 

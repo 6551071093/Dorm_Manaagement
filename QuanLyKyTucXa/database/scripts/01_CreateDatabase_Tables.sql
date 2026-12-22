@@ -16,6 +16,15 @@ USE QuanLyKTXDB;
 GO
 
 -- XÓA BẢNG CŨ THEO THỨ TỰ PHỤ THUỘC (NẾU CÓ)
+IF OBJECT_ID('dbo.ChiTietBienBanBanGiao', 'U') IS NOT NULL DROP TABLE dbo.ChiTietBienBanBanGiao;
+IF OBJECT_ID('dbo.BienBanBanGiao', 'U') IS NOT NULL DROP TABLE dbo.BienBanBanGiao;
+IF OBJECT_ID('dbo.TaiSanPhong', 'U') IS NOT NULL DROP TABLE dbo.TaiSanPhong;
+IF OBJECT_ID('dbo.DanhMucLop', 'U') IS NOT NULL DROP TABLE dbo.DanhMucLop;
+IF OBJECT_ID('dbo.DanhMucNganh', 'U') IS NOT NULL DROP TABLE dbo.DanhMucNganh;
+IF OBJECT_ID('dbo.DanhMucKhoa', 'U') IS NOT NULL DROP TABLE dbo.DanhMucKhoa;
+IF OBJECT_ID('dbo.TaiKhoanOtp', 'U') IS NOT NULL DROP TABLE dbo.TaiKhoanOtp;
+IF OBJECT_ID('dbo.TaiKhoanKhoiPhuc', 'U') IS NOT NULL DROP TABLE dbo.TaiKhoanKhoiPhuc;
+IF OBJECT_ID('dbo.TaiKhoanDangNhap', 'U') IS NOT NULL DROP TABLE dbo.TaiKhoanDangNhap;
 IF OBJECT_ID('dbo.ChiTietHoaDon', 'U') IS NOT NULL DROP TABLE dbo.ChiTietHoaDon;
 IF OBJECT_ID('dbo.ThanhToan', 'U') IS NOT NULL DROP TABLE dbo.ThanhToan;
 IF OBJECT_ID('dbo.HoaDon', 'U') IS NOT NULL DROP TABLE dbo.HoaDon;

@@ -1,3 +1,4 @@
+using Serilog;
 using Microsoft.EntityFrameworkCore;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
@@ -12,6 +13,8 @@ public partial class FrmMain
 {
     private readonly AuthSession? _session;
     private Task<bool>? _sessionCheck;
+    private bool _dbErrorShowing;
+    private DateTime _lastDbErrorUtc = DateTime.MinValue;
     public bool LogoutRequested { get; private set; }
 
     private void ConfigureAuthenticationUi()
@@ -37,6 +40,11 @@ public partial class FrmMain
             using var dialog = new ChangePasswordDialog(new AuthService(() => AppDbContextFactory.Create(_connectionString)), _session);
             if (dialog.ShowDialog(this) == DialogResult.OK)
                 MessageBox.Show(this, "Đã đổi mật khẩu.", "Tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            if (_session?.IsActive != true)
+            {
+                RequestLogout();
+                return;
+            }
         };
 
         var logout = new ToolStripMenuItem("Đăng xuất") { Name = "mnuLogout" };
@@ -70,7 +78,7 @@ public partial class FrmMain
             var detail = _session.IsAdmin
                 ? "ADMIN\n• Quản lý tài khoản, phân quyền và mở khóa đăng nhập.\n• Thêm, sửa, xóa phòng và hồ sơ sinh viên.\n• Nhập Excel, xem báo cáo và lưu dữ liệu bàn giao.\n• Đăng ký, duyệt/từ chối đơn và các nghiệp vụ ký túc xá."
                 : _session.IsStaff
-                ? "NHÂN VIÊN\n• Xem, thêm và sửa hồ sơ sinh viên.\n• Xem/tìm phòng; đăng ký, duyệt hoặc từ chối đơn.\n• Xuất danh sách Excel.\n\nChỉ Admin: phân quyền/tài khoản, xóa hồ sơ, thêm–sửa–xóa phòng, nhập Excel, báo cáo và dữ liệu bàn giao."
+                ? "NHÂN VIÊN\n• Xem, thêm và sửa hồ sơ sinh viên; xuất danh sách Excel.\n• Xem/tìm phòng, giường, hợp đồng; đăng ký, duyệt hoặc từ chối đơn.\n• Ghi chỉ số điện nước, lập hóa đơn, thu tiền và xử lý sự cố.\n\nChỉ Admin: quản lý tài khoản/phân quyền, xóa dữ liệu, cấu hình tòa–phòng–bảng giá, nhập Excel, báo cáo thống kê và dữ liệu bàn giao."
                 : "SINH VIÊN\n• Xem phòng, hợp đồng, hóa đơn và báo hỏng của chính mình.\n• Đăng ký KTX, tra cứu đơn của mình và gửi báo hỏng.\n• Đổi mật khẩu cá nhân.\n\nKhông xem hồ sơ người khác, không duyệt đơn, sửa phòng hoặc quản lý tài khoản.";
             MessageBox.Show(this, detail, "Quyền hạn tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Information);
         };
@@ -139,7 +147,23 @@ public partial class FrmMain
         {
             if (!IsDisposed && !Disposing) { MessageBox.Show(this, ex.Message, "Phiên đăng nhập", MessageBoxButtons.OK, MessageBoxIcon.Warning); RequestLogout(); }
         }
-        catch (Exception) { if (!IsDisposed) MessageBox.Show(this, "Không xác nhận được phiên đăng nhập. Kiểm tra kết nối rồi thử lại.", "Kết nối", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Không xác nhận được phiên đăng nhập trên FrmMain");
+            if (!IsDisposed && !Disposing && !_dbErrorShowing && (DateTime.UtcNow - _lastDbErrorUtc) >= TimeSpan.FromSeconds(10))
+            {
+                _dbErrorShowing = true;
+                try
+                {
+                    MessageBox.Show(this, "Không xác nhận được phiên đăng nhập. Kiểm tra kết nối rồi thử lại.", "Kết nối", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                }
+                finally
+                {
+                    _lastDbErrorUtc = DateTime.UtcNow;
+                    _dbErrorShowing = false;
+                }
+            }
+        }
         return false;
     }
 

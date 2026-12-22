@@ -87,7 +87,15 @@ public partial class FrmSinhVien
                 .ToListAsync();
             if (IsDisposed || Disposing) return;
             _students = students;
-            _academicCatalog = await StudentService.GetAcademicCatalogAsync();
+            try
+            {
+                _academicCatalog = await StudentService.GetAcademicCatalogAsync();
+            }
+            catch (Exception)
+            {
+                _academicCatalog = new([], []);
+            }
+            if (IsDisposed || Disposing) return;
             _updatingFilters = true;
             try
             {

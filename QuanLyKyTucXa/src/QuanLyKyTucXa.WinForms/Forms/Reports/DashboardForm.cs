@@ -1,6 +1,7 @@
 using System.Drawing.Drawing2D;
 using System.Globalization;
-using QuanLyKyTucXa.Helpers;
+using Serilog;
+using QuanLyKyTucXa.WinForms.Helpers;
 using QuanLyKyTucXa.Infrastructure.AdoNet;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
@@ -52,7 +53,17 @@ public sealed class DashboardForm : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         BuildUi();
-        UITheme.Apply(this);
+        StandardPageStyle.StylePageForm(this);
+        _lblTitle.Font = StandardPageStyle.CreateTitleFont();
+        _lblTitle.ForeColor = StandardPageStyle.TitleColor;
+        _lblYear.Font = StandardPageStyle.CreateBodyFont();
+        _lblRevenueFooter.Font = StandardPageStyle.CreateBodyFont();
+        _lblRevenueFooter.ForeColor = StandardPageStyle.MutedColor;
+        _lblOccupancyFooter.Font = StandardPageStyle.CreateBodyFont();
+        _lblOccupancyFooter.ForeColor = StandardPageStyle.MutedColor;
+        StandardPageStyle.StyleSecondaryButton(_btnLamMoi, DeviceDpi);
+        StandardPageStyle.StylePrimaryButton(_btnMoBaoCao, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnDong, DeviceDpi);
         Load += async (_, _) => await InitializeAndLoadAsync();
     }
 
@@ -318,7 +329,8 @@ public sealed class DashboardForm : Form
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Không tải được số liệu thống kê: " + ex.Message, "Thống kê", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Log.Error(ex, "Không tải được số liệu thống kê Dashboard");
+            MessageBox.Show(this, "Không tải được số liệu thống kê từ cơ sở dữ liệu.", "Thống kê", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
         {
@@ -336,6 +348,14 @@ public sealed class DashboardForm : Form
         if (rect.Width < 200 || rect.Height < 140) return;
 
         var rows = _data?.MonthlyRevenue ?? Enumerable.Range(1, 12).Select(m => new MonthlyRevenueRow(m, 0m, 0)).ToList();
+        if (rows.Count == 0)
+        {
+            using var emptyFont = StandardPageStyle.CreateBodyFont();
+            using var emptyBrush = new SolidBrush(StandardPageStyle.MutedColor);
+            using var sf = new StringFormat { Alignment = StringAlignment.Center, LineAlignment = StringAlignment.Center };
+            g.DrawString("Chưa có dữ liệu doanh thu", emptyFont, emptyBrush, rect, sf);
+            return;
+        }
         var maxVal = rows.Max(x => x.TongDoanhThu);
         var yMax = maxVal <= 0m ? 1_000_000m : CeilingNiceScale(maxVal);
 

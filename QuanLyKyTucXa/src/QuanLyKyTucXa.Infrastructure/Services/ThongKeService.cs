@@ -210,8 +210,8 @@ public sealed class ThongKeService(
         IEnumerable<OverdueInvoiceRow> filtered = rows;
         if (!string.IsNullOrWhiteSpace(maToa))
         {
-            var towerPrefix = maToa.Trim();
-            filtered = filtered.Where(x => x.MaPhong.StartsWith(towerPrefix, StringComparison.OrdinalIgnoreCase));
+            var towerCode = maToa.Trim();
+            filtered = filtered.Where(x => string.Equals(x.MaToa, towerCode, StringComparison.OrdinalIgnoreCase));
         }
         if (!string.IsNullOrWhiteSpace(keyword))
         {
