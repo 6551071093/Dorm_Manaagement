@@ -22,7 +22,7 @@ public sealed class AcademicCatalogService(Func<AppDbContext> createDb, AuthSess
                               AND OBJECT_ID(N'dbo.DanhMucLop', N'U') IS NOT NULL THEN 1 ELSE 0 END;
                 """;
             if (Convert.ToInt32(await check.ExecuteScalarAsync()) != 1)
-                throw new InvalidOperationException("Database chưa có danh mục Khoa/Ngành/Lớp. Hãy chạy script database/scripts/05_UpdateSchema_Catalog.sql trên QuanLyKTXDB.");
+                throw new InvalidOperationException("Database chưa có danh mục Khoa/Ngành/Lớp. Hãy chạy script database/scripts/01_CreateDatabase_Tables.sql và 04_InsertSampleData.sql trên QuanLyKTXDB.");
         }
         var faculties = new List<string>(); var classes = new List<AcademicClass>();
         await using var command = db.Database.GetDbConnection().CreateCommand();

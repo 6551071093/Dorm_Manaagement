@@ -40,8 +40,6 @@ public sealed class SqlTestDatabaseFixture : IAsyncLifetime
             "01_CreateDatabase_Tables.sql",
             "02_CreateIndexes_Triggers.sql",
             "03_StoredProcedures_Views.sql",
-            "05_UpdateSchema_Catalog.sql",
-            "07_UpdateSchema_RoomAssetsHandover.sql",
             "04_InsertSampleData.sql"
         ];
 

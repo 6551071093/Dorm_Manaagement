@@ -26,7 +26,7 @@
 
 ### Máy đã có database
 
-Sao lưu database của máy nhận trước. Chạy bổ sung **05_UpdateSchema_Catalog.sql** và **07_UpdateSchema_RoomAssetsHandover.sql** nếu thiếu, rồi chọn database demo cần thay và Execute LatestData.
+Sao lưu database của máy nhận trước. Đảm bảo đã chạy đủ `01_CreateDatabase_Tables.sql`, `02_CreateIndexes_Triggers.sql`, `03_StoredProcedures_Views.sql` (chứa toàn bộ 22 bảng), rồi chọn database demo cần thay và Execute `LatestData.sql`.
 
 **LatestData thay thế dữ liệu của database đang chọn, không ghép dữ liệu hai máy.** Script dùng transaction để hoàn tác khi nhập lỗi. Không chạy trên database chứa dữ liệu riêng cần giữ. Không chạy lại 01 hoặc 04 trên database đang sử dụng: chúng xóa/tạo hoặc nạp lại dữ liệu.
 

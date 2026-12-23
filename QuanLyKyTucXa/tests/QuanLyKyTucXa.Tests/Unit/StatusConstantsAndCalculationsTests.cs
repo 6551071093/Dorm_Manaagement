@@ -33,12 +33,11 @@ public sealed class StatusConstantsAndCalculationsTests
     {
         var root = FindRepoRoot();
         var sql01 = File.ReadAllText(Path.Combine(root, "database", "scripts", "01_CreateDatabase_Tables.sql"));
-        var sql07 = File.ReadAllText(Path.Combine(root, "database", "scripts", "07_UpdateSchema_RoomAssetsHandover.sql"));
 
         var suCoStatus = ExtractCheckValues(sql01, "CK_SuCo_TrangThai");
         var suCoPriority = ExtractCheckValues(sql01, "CK_SuCo_MucDoUuTien");
-        var roomAssetCondition = ExtractCheckValues(sql07, "CK_TaiSanPhong_TinhTrang");
-        var handoverType = ExtractCheckValues(sql07, "CK_BienBanBanGiao_Loai");
+        var roomAssetCondition = ExtractCheckValues(sql01, "CK_TaiSanPhong_TinhTrang");
+        var handoverType = ExtractCheckValues(sql01, "CK_BienBanBanGiao_Loai");
 
         Assert.Equal(SuCoService.StatusOptions.OrderBy(x => x), suCoStatus.OrderBy(x => x));
         Assert.Equal(SuCoService.PriorityOptions.OrderBy(x => x), suCoPriority.OrderBy(x => x));

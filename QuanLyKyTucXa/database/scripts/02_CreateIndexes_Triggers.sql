@@ -72,6 +72,16 @@ IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SuCo')
 
 IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.SuCo') AND name = 'IX_SuCo_MaPhong')
     CREATE NONCLUSTERED INDEX IX_SuCo_MaPhong ON dbo.SuCo (MaPhong);
+
+-- 6. Index tài sản phòng & biên bản bàn giao
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.TaiSanPhong') AND name = 'UQ_TaiSanPhong_Phong_Ten')
+    CREATE UNIQUE INDEX UQ_TaiSanPhong_Phong_Ten ON dbo.TaiSanPhong (MaPhong, TenTaiSan);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.BienBanBanGiao') AND name = 'IX_BienBanBanGiao_HopDong_Ngay')
+    CREATE INDEX IX_BienBanBanGiao_HopDong_Ngay ON dbo.BienBanBanGiao (MaHopDong, NgayLap DESC);
+
+IF NOT EXISTS (SELECT 1 FROM sys.indexes WHERE object_id = OBJECT_ID('dbo.ChiTietBienBanBanGiao') AND name = 'IX_ChiTietBienBan_MaBienBan')
+    CREATE INDEX IX_ChiTietBienBan_MaBienBan ON dbo.ChiTietBienBanBanGiao (MaBienBan);
 GO
 
 -- ============================================================================

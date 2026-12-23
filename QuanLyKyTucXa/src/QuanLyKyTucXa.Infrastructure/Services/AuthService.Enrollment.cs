@@ -35,7 +35,7 @@ public sealed partial class AuthService
             check.Transaction = tx.GetDbTransaction();
         check.CommandText = "SELECT CASE WHEN OBJECT_ID(N'dbo.TaiKhoanOtp', N'U') IS NOT NULL THEN 1 ELSE 0 END";
         if (Convert.ToInt32(await check.ExecuteScalarAsync()) != 1)
-            throw new InvalidOperationException("Database chưa có bảng dbo.TaiKhoanOtp. Hãy chạy script database/scripts/05_UpdateSchema_Catalog.sql trên QuanLyKTXDB.");
+            throw new InvalidOperationException("Database chưa có bảng dbo.TaiKhoanOtp. Hãy chạy script database/scripts/01_CreateDatabase_Tables.sql trên QuanLyKTXDB.");
     }
     private static async Task<OtpRow?> ReadOtpAsync(AppDbContext db,int id)
     {

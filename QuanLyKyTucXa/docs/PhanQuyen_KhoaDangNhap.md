@@ -31,7 +31,7 @@ Menu Thống kê chỉ dành Admin; phân hệ báo cáo tổng hợp, quản l�
 7. Sau khi đăng nhập xác định đúng vai trò; giới hạn dữ liệu Sinh viên áp dụng cả ở service. Vai trò/tài khoản/mật khẩu thay đổi thì phiên cũ bị từ chối ở lần kiểm tra tiếp theo.
 
 ## Database First
-Chạy **database/scripts/05_UpdateSchema_Catalog.sql** trên database đã có để bổ sung bảng khôi phục, bộ đếm khóa và danh mục khoa/lớp. Script này không reset mật khẩu hoặc xóa hồ sơ.
+Các bảng khôi phục, bộ đếm khóa đăng nhập (`TaiKhoanDangNhap`), OTP (`TaiKhoanOtp`) và danh mục khoa/ngành/lớp đã được gộp vào **database/scripts/01_CreateDatabase_Tables.sql** (dữ liệu danh mục nằm trong **04_InsertSampleData.sql**). Database mới chỉ cần chạy bộ `01 → 02 → 03 → 04`.
 Chỉ khi muốn đặt lại tài khoản demo mới chạy **06_ResetDemoAccounts.sql**. File có phần A cho Admin và B cho nhanvien01/sv2026001–003. Chạy toàn file đặt lại cả hai phần. Không chạy lại 04 vì 04 xóa/nạp lại dữ liệu mẫu.
 ## File liên quan
 - Infrastructure/Security/AuthSession.cs
@@ -41,7 +41,7 @@ Chỉ khi muốn đặt lại tài khoản demo mới chạy **06_ResetDemoAccou
 - WinForms/Forms/Residents/FrmSinhVien.cs, FrmSinhVien.Excel.cs
 - WinForms/Forms/Rooms/FrmPhong.cs
 - WinForms/Forms/Users/FrmNguoiDung.cs
-- database/scripts/05_UpdateSchema_Catalog.sql và 06_ResetDemoAccounts.sql
+- database/scripts/01_CreateDatabase_Tables.sql, 04_InsertSampleData.sql và 06_ResetDemoAccounts.sql
 ## Mật khẩu demo đã thống nhất
 
 | Tài khoản | Mật khẩu |

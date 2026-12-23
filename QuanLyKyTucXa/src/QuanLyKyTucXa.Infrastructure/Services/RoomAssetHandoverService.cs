@@ -223,7 +223,7 @@ internal static class RoomAssetHandoverStore
                           AND OBJECT_ID(N'dbo.ChiTietBienBanBanGiao',N'U') IS NOT NULL THEN 1 ELSE 0 END;
             """);
         var exists = Convert.ToInt32(await command.ExecuteScalarAsync()) == 1;
-        if (!exists) throw new InvalidOperationException("Database chưa có bảng tài sản/biên bản. Chọn đúng QuanLyKTXDB trong SSMS và chạy database/scripts/07_UpdateSchema_RoomAssetsHandover.sql.");
+        if (!exists) throw new InvalidOperationException("Database chưa có bảng tài sản/biên bản. Chọn đúng QuanLyKTXDB trong SSMS và chạy database/scripts/01_CreateDatabase_Tables.sql.");
     }
 
     internal static async Task<DbCommand> CreateCommandAsync(AppDbContext db, string sql)

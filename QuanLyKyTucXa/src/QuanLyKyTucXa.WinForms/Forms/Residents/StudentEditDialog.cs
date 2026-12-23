@@ -83,7 +83,7 @@ public partial class StudentEditDialog : Form
             lblError.ForeColor = Color.Firebrick;
             lblError.Text = "";
         }
-        catch (Exception) { lblError.Text = "Chưa tải được khoa/lớp. Kiểm tra kết nối và chạy script 05_UpdateSchema_Catalog.sql."; }
+        catch (Exception) { lblError.Text = "Chưa tải được khoa/lớp. Kiểm tra kết nối và chạy script 01_CreateDatabase_Tables.sql + 04_InsertSampleData.sql."; }
         finally { _bindingAcademic = false; if (!IsDisposed) btnLuu.Enabled = true; }
     }
     private void PopulateAcademicClasses()

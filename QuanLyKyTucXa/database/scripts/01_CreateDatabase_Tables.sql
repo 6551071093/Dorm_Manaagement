@@ -2,7 +2,7 @@
 -- DỰ ÁN: QUẢN LÝ KÝ TÚC XÁ (QuanLyKyTucXa)
 -- HỌC PHẦN: LẬP TRÌNH TRỰC QUAN (LTTQ) - .NET 9 & C# 12/13
 -- FILE: 01_CreateDatabase_Tables.sql
--- MỤC ĐÍCH: Tạo Database QuanLyKTXDB và 13 bảng thực thể chuẩn hóa (Database-First)
+-- MỤC ĐÍCH: Tạo Database QuanLyKTXDB và 22 bảng thực thể chuẩn hóa (Database-First)
 -- KIẾN TRÚC: Hóa đơn cá nhân sinh viên + Chia sẻ tiền điện nước phòng (Phương án A)
 -- ============================================================================
 
@@ -332,5 +332,147 @@ CREATE TABLE dbo.SuCo (
     CONSTRAINT CK_SuCo_MucDoUuTien CHECK (MucDoUuTien IN (N'Thấp', N'Bình thường', N'Khẩn cấp')),
     CONSTRAINT CK_SuCo_TrangThai CHECK (TrangThai IN (N'Mới tiếp nhận', N'Đang xử lý', N'Đã giải quyết', N'Hủy')),
     CONSTRAINT CK_SuCo_ChiPhi CHECK (ChiPhiSuaChua >= 0)
+);
+GO
+
+-- ============================================================================
+-- 14. BẢNG TaiKhoanKhoiPhuc: Mã khôi phục tài khoản (tương thích schema cũ)
+-- ============================================================================
+CREATE TABLE dbo.TaiKhoanKhoiPhuc (
+    MaNguoiDung INT NOT NULL CONSTRAINT PK_TaiKhoanKhoiPhuc PRIMARY KEY,
+    MaKhoiPhucHash CHAR(64) NOT NULL,
+    NgayCap DATETIME2 NOT NULL CONSTRAINT DF_TaiKhoanKhoiPhuc_NgayCap DEFAULT SYSUTCDATETIME(),
+    CONSTRAINT FK_TaiKhoanKhoiPhuc_NguoiDung FOREIGN KEY (MaNguoiDung)
+        REFERENCES dbo.NguoiDung (MaNguoiDung)
+);
+GO
+
+-- ============================================================================
+-- 15. BẢNG TaiKhoanDangNhap: Bộ đếm đăng nhập sai và trạng thái khóa
+-- ============================================================================
+CREATE TABLE dbo.TaiKhoanDangNhap (
+    MaNguoiDung INT NOT NULL CONSTRAINT PK_TaiKhoanDangNhap PRIMARY KEY,
+    SoLanSai INT NOT NULL CONSTRAINT DF_TaiKhoanDangNhap_SoLanSai DEFAULT 0,
+    BiKhoa BIT NOT NULL CONSTRAINT DF_TaiKhoanDangNhap_BiKhoa DEFAULT 0,
+    LanSaiCuoi DATETIME2 NULL,
+    CONSTRAINT CK_TaiKhoanDangNhap_SoLanSai CHECK (SoLanSai BETWEEN 0 AND 5),
+    CONSTRAINT FK_TaiKhoanDangNhap_NguoiDung FOREIGN KEY (MaNguoiDung)
+        REFERENCES dbo.NguoiDung (MaNguoiDung)
+);
+GO
+
+-- ============================================================================
+-- 16. BẢNG TaiKhoanOtp: Mã OTP khôi phục mật khẩu qua email
+-- ============================================================================
+CREATE TABLE dbo.TaiKhoanOtp (
+    MaNguoiDung INT NOT NULL CONSTRAINT PK_TaiKhoanOtp PRIMARY KEY,
+    CodeHash VARBINARY(32) NOT NULL,
+    Salt VARBINARY(16) NOT NULL,
+    ExpiresAt DATETIME2 NOT NULL,
+    Attempts INT NOT NULL,
+    SentAt DATETIME2 NOT NULL,
+    WindowStartedAt DATETIME2 NOT NULL,
+    SendCount INT NOT NULL,
+    Ready BIT NOT NULL,
+    Email NVARCHAR(100) NOT NULL,
+    Credential VARBINARY(32) NOT NULL,
+    Stage INT NOT NULL CONSTRAINT DF_TaiKhoanOtp_Stage DEFAULT 0,
+    CONSTRAINT FK_TaiKhoanOtp_NguoiDung FOREIGN KEY (MaNguoiDung)
+        REFERENCES dbo.NguoiDung (MaNguoiDung),
+    CONSTRAINT CK_TaiKhoanOtp_Attempts CHECK (Attempts BETWEEN 0 AND 5),
+    CONSTRAINT CK_TaiKhoanOtp_SendCount CHECK (SendCount BETWEEN 1 AND 5),
+    CONSTRAINT CK_TaiKhoanOtp_Stage CHECK (Stage BETWEEN 0 AND 2)
+);
+GO
+
+-- ============================================================================
+-- 17. BẢNG DanhMucKhoa: Danh mục khoa
+-- ============================================================================
+CREATE TABLE dbo.DanhMucKhoa (
+    MaKhoa NVARCHAR(20) NOT NULL PRIMARY KEY,
+    TenKhoa NVARCHAR(100) NOT NULL UNIQUE,
+    Nguon NVARCHAR(300) NOT NULL
+);
+GO
+
+-- ============================================================================
+-- 18. BẢNG DanhMucNganh: Danh mục ngành đào tạo
+-- ============================================================================
+CREATE TABLE dbo.DanhMucNganh (
+    MaNganh NVARCHAR(20) NOT NULL PRIMARY KEY,
+    TenNganh NVARCHAR(150) NOT NULL,
+    MaKhoa NVARCHAR(20) NOT NULL REFERENCES dbo.DanhMucKhoa (MaKhoa)
+);
+GO
+
+-- ============================================================================
+-- 19. BẢNG DanhMucLop: Danh mục lớp sinh hoạt
+-- ============================================================================
+CREATE TABLE dbo.DanhMucLop (
+    MaLop NVARCHAR(50) NOT NULL PRIMARY KEY,
+    MaNganh NVARCHAR(20) NOT NULL REFERENCES dbo.DanhMucNganh (MaNganh),
+    KhoaHoc INT NOT NULL,
+    LaLopMoPhong BIT NOT NULL DEFAULT 1
+);
+GO
+
+-- ============================================================================
+-- 20. BẢNG TaiSanPhong: Danh mục tài sản theo từng phòng
+-- ============================================================================
+CREATE TABLE dbo.TaiSanPhong (
+    MaTaiSan INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_TaiSanPhong PRIMARY KEY,
+    MaPhong NVARCHAR(20) NOT NULL,
+    TenTaiSan NVARCHAR(100) NOT NULL,
+    SoLuong INT NOT NULL,
+    TinhTrang NVARCHAR(30) NOT NULL CONSTRAINT DF_TaiSanPhong_TinhTrang DEFAULT N'Tốt',
+    GhiChu NVARCHAR(255) NULL,
+    CONSTRAINT FK_TaiSanPhong_Phong FOREIGN KEY (MaPhong)
+        REFERENCES dbo.Phong (MaPhong) ON DELETE CASCADE,
+    CONSTRAINT CK_TaiSanPhong_SoLuong CHECK (SoLuong > 0),
+    CONSTRAINT CK_TaiSanPhong_TinhTrang CHECK (TinhTrang IN (N'Tốt', N'Hư hỏng', N'Bảo trì'))
+);
+GO
+
+-- ============================================================================
+-- 21. BẢNG BienBanBanGiao: Biên bản bàn giao nhận/trả/chuyển phòng
+-- ============================================================================
+CREATE TABLE dbo.BienBanBanGiao (
+    MaBienBan INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_BienBanBanGiao PRIMARY KEY,
+    MaHopDong NVARCHAR(30) NOT NULL,
+    MaPhong NVARCHAR(20) NOT NULL,
+    MaGiuong NVARCHAR(30) NOT NULL,
+    LoaiBienBan NVARCHAR(20) NOT NULL,
+    NgayLap DATETIME2 NOT NULL CONSTRAINT DF_BienBanBanGiao_NgayLap DEFAULT SYSDATETIME(),
+    NguoiLap NVARCHAR(100) NOT NULL,
+    GhiChu NVARCHAR(500) NULL,
+    CONSTRAINT FK_BienBanBanGiao_HopDong FOREIGN KEY (MaHopDong)
+        REFERENCES dbo.HopDong (MaHopDong),
+    CONSTRAINT FK_BienBanBanGiao_Phong FOREIGN KEY (MaPhong)
+        REFERENCES dbo.Phong (MaPhong),
+    CONSTRAINT FK_BienBanBanGiao_Giuong FOREIGN KEY (MaGiuong)
+        REFERENCES dbo.Giuong (MaGiuong),
+    CONSTRAINT CK_BienBanBanGiao_Loai CHECK (LoaiBienBan IN (N'Nhận phòng', N'Trả phòng', N'Chuyển phòng'))
+);
+GO
+
+-- ============================================================================
+-- 22. BẢNG ChiTietBienBanBanGiao: Chi tiết từng tài sản trong biên bản
+-- ============================================================================
+CREATE TABLE dbo.ChiTietBienBanBanGiao (
+    MaChiTiet INT IDENTITY(1,1) NOT NULL CONSTRAINT PK_ChiTietBienBanBanGiao PRIMARY KEY,
+    MaBienBan INT NOT NULL,
+    TenTaiSan NVARCHAR(100) NOT NULL,
+    SoLuongBanGiao INT NOT NULL,
+    SoLuongThucTe INT NOT NULL,
+    TinhTrangBanGiao NVARCHAR(30) NOT NULL,
+    TinhTrangThucTe NVARCHAR(30) NOT NULL,
+    TienBoiThuong DECIMAL(18,2) NOT NULL CONSTRAINT DF_ChiTietBienBan_TienBoiThuong DEFAULT 0,
+    GhiChu NVARCHAR(255) NULL,
+    CONSTRAINT FK_ChiTietBienBan_BienBan FOREIGN KEY (MaBienBan)
+        REFERENCES dbo.BienBanBanGiao (MaBienBan) ON DELETE CASCADE,
+    CONSTRAINT CK_ChiTietBienBan_SoLuong CHECK (SoLuongBanGiao >= 0 AND SoLuongThucTe >= 0),
+    CONSTRAINT CK_ChiTietBienBan_Tien CHECK (TienBoiThuong >= 0),
+    CONSTRAINT CK_ChiTietBienBan_TinhTrangBanGiao CHECK (TinhTrangBanGiao IN (N'Tốt', N'Hư hỏng', N'Mất', N'Bảo trì')),
+    CONSTRAINT CK_ChiTietBienBan_TinhTrangThucTe CHECK (TinhTrangThucTe IN (N'Tốt', N'Hư hỏng', N'Mất', N'Bảo trì'))
 );
 GO

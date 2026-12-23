@@ -48,7 +48,7 @@ public sealed class DataHandoffService(Func<AppDbContext> createDb, AuthSession 
                 await writer.WriteLineAsync("SET XACT_ABORT ON; SET NOCOUNT ON; DECLARE @SnapshotIdentity nvarchar(300) = NULL;");
                 await writer.WriteLineAsync("BEGIN TRY BEGIN TRANSACTION;");
                 foreach (var table in Tables)
-                    await writer.WriteLineAsync($"IF OBJECT_ID(N'dbo.{table}', N'U') IS NULL THROW 51100, N'Thiếu bảng {table}. Hãy chạy cấu trúc database, script 05_UpdateSchema_Catalog.sql và 07_UpdateSchema_RoomAssetsHandover.sql trước.', 1;");
+                    await writer.WriteLineAsync($"IF OBJECT_ID(N'dbo.{table}', N'U') IS NULL THROW 51100, N'Thiếu bảng {table}. Hãy chạy cấu trúc database (01_CreateDatabase_Tables.sql) trước.', 1;");
                 foreach (var table in Tables)
                     await writer.WriteLineAsync($"DISABLE TRIGGER ALL ON dbo.{Quote(table)};");
                 await writer.WriteLineAsync("IF OBJECT_ID(N'dbo.TaiKhoanKhoiPhuc',N'U') IS NOT NULL EXEC(N'DELETE dbo.TaiKhoanKhoiPhuc');");
