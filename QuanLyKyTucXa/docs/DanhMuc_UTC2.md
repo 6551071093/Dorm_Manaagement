@@ -11,7 +11,7 @@ Nguồn đã đối chiếu ngày 23/10/2026:
 - Các mã lớp và cách gán ngành vào khoa trong đồ án phục vụ mô phỏng, không khẳng định là danh sách lớp/phân công ngành chính thức của UTC2.
 - Khoa Khoa học cơ bản có trong danh sách khoa nhưng không được gán ngành/lớp đào tạo chuyên ngành khi nguồn không cung cấp.
 
-Script `database/scripts/05_UpdateSchema_Catalog.sql` chạy lại được và không thay đổi hồ sơ sinh viên hiện có.
+Danh mục Khoa/Ngành/Lớp đã được gộp vào `database/scripts/01_CreateDatabase_Tables.sql` (cấu trúc bảng) và `database/scripts/04_InsertSampleData.sql` (dữ liệu mẫu, chạy lại dạng `WHERE NOT EXISTS`, không thay đổi hồ sơ sinh viên hiện có).
 Các khoa/lớp cũ của hồ sơ vẫn hiển thị trong bộ lọc bên cạnh danh mục tham khảo.
 Danh mục hiển thị ngay cả khi chưa có sinh viên thuộc khoa/lớp đó. Chọn danh mục chưa có hồ sơ sẽ trả về 0 sinh viên.
 

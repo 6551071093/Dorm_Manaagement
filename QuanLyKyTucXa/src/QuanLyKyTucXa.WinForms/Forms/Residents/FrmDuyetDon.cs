@@ -65,6 +65,7 @@ public sealed partial class FrmDuyetDon : Form
     public FrmDuyetDon()
     {
         InitializeComponent();
+        QuanLyKyTucXa.WinForms.Helpers.StandardPageStyle.EnableDoubleBuffering(_grid);
         components ??= new System.ComponentModel.Container();
         _searchTimer = new System.Windows.Forms.Timer(components) { Interval = 350 };
         _searchTimer.Tick += async (_, _) => { _searchTimer.Stop(); await LoadPendingAsync(); };

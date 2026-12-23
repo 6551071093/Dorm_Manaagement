@@ -8,7 +8,7 @@ Luồng mã khôi phục cũ đã được thay bằng **OTP gửi qua email th�
 - Đặt lại không mở khóa tài khoản hoặc đổi vai trò. Đổi mật khẩu/email sẽ làm OTP trước đó mất hiệu lực.
 - Admin có thể sửa email nhận OTP trong Quản lý tài khoản. Người dùng cũ chưa có email cần cập nhật trước khi dùng Quên mật khẩu.
 - Ràng buộc tên đăng nhập/họ tên/email nằm ở AccountValidation; ràng buộc mật khẩu mới nằm ở PasswordHash.ValidateNew. Không tự đổi mật khẩu tài khoản cũ khi mở ứng dụng.
-- Chạy script 05_UpdateSchema_Catalog.sql trên máy nhận để thêm bảng OTP. Không chạy lại 01/04 chỉ để bổ sung OTP.
+- Bảng `dbo.TaiKhoanOtp` đã được gộp sẵn trong `database/scripts/01_CreateDatabase_Tables.sql`; database mới chỉ cần chạy bộ `01 → 02 → 03 → 04`.
 - Máy gửi cần appsettings.local.json hoặc biến môi trường Email__*. File mật khẩu cục bộ đã được Git bỏ qua. Không đưa thông tin Gmail gửi vào bản code công khai hoặc bản bàn giao SQL.
 
 Code mới: AuthService.Enrollment.cs, SmtpOtpEmailSender.cs, AccountValidation.cs, RegisterDialog, ForgotPasswordDialog, UserAccountEditDialog. RecoveryCodeDialog đã được gỡ.

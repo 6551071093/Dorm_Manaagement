@@ -16,6 +16,7 @@ public partial class FrmSinhVien : Form
         _session = session;
         InitializeComponent();
         components ??= new System.ComponentModel.Container();
+        QuanLyKyTucXa.WinForms.Helpers.StandardPageStyle.EnableDoubleBuffering(dgvSinhVien);
         ConfigureDatabaseEvents();
         if (_session is not null)
         {

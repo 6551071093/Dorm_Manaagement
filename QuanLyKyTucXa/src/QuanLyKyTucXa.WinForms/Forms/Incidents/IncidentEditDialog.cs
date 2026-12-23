@@ -16,7 +16,7 @@ public sealed class IncidentEditDialog : Form
     private readonly ComboBox _cboPhong = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _cboSinhVien = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox _txtTieuDe = new() { MaxLength = 200 };
-    private readonly TextBox _txtMoTa = new() { Multiline = true, ScrollBars = ScrollBars.Vertical, Height = 92 };
+    private readonly TextBox _txtMoTa = new() { Multiline = true, AcceptsReturn = true, ScrollBars = ScrollBars.Vertical, Height = 92 };
     private readonly ComboBox _cboUuTien = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _cboTrangThai = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly TextBox _txtNguoiXuLy = new() { MaxLength = 100 };

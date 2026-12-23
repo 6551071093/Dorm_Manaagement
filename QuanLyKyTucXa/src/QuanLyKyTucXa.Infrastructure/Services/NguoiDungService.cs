@@ -23,6 +23,12 @@ public sealed class NguoiDungService(Func<AppDbContext> createDb, AuthSession se
         var rows = await db.NguoiDungs.AsNoTracking().OrderBy(x => x.TenDangNhap)
             .Select(x => new UserAccountRow(x.MaNguoiDung, x.TenDangNhap, x.HoTen, x.VaiTro, x.TrangThai, x.LanDangNhapCuoi)).ToListAsync();
         await db.Database.OpenConnectionAsync();
+        await using (var check = db.Database.GetDbConnection().CreateCommand())
+        {
+            check.CommandText = "SELECT CASE WHEN OBJECT_ID(N'dbo.TaiKhoanDangNhap', N'U') IS NOT NULL THEN 1 ELSE 0 END";
+            if (Convert.ToInt32(await check.ExecuteScalarAsync()) != 1)
+                throw new InvalidOperationException("Database chưa có bảng dbo.TaiKhoanDangNhap. Hãy chạy script database/scripts/01_CreateDatabase_Tables.sql trên QuanLyKTXDB.");
+        }
         await using var command = db.Database.GetDbConnection().CreateCommand();
         command.CommandText = "SELECT MaNguoiDung, SoLanSai, BiKhoa FROM dbo.TaiKhoanDangNhap";
         var states = new Dictionary<int, (int Count, bool Locked)>();
@@ -99,12 +105,14 @@ public sealed class NguoiDungService(Func<AppDbContext> createDb, AuthSession se
         if (student is not null) { student.MaNguoiDung = user.MaNguoiDung; await db.SaveChangesAsync(); }
         // Admin đặt lại mật khẩu sẽ thu hồi mã khôi phục cũ của tài khoản đó.
         if (value.Id is not null && passwordHash is not null)
-            await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM dbo.TaiKhoanKhoiPhuc WHERE MaNguoiDung = {user.MaNguoiDung}");
+            await db.Database.ExecuteSqlInterpolatedAsync($"IF OBJECT_ID(N'dbo.TaiKhoanKhoiPhuc', N'U') IS NOT NULL DELETE FROM dbo.TaiKhoanKhoiPhuc WHERE MaNguoiDung = {user.MaNguoiDung}");
         if (value.Id is not null && (passwordHash is not null || emailChanged))
             await db.Database.ExecuteSqlInterpolatedAsync($"IF OBJECT_ID(N'dbo.TaiKhoanOtp',N'U') IS NOT NULL DELETE dbo.TaiKhoanOtp WHERE MaNguoiDung={user.MaNguoiDung}");
         // Admin mở khóa/kích hoạt sẽ xóa bộ đếm sai; lần đăng nhập tiếp theo bắt đầu từ 0.
         if (value.Enabled)
-            await db.Database.ExecuteSqlInterpolatedAsync($"DELETE FROM dbo.TaiKhoanDangNhap WHERE MaNguoiDung = {user.MaNguoiDung}");
+            await db.Database.ExecuteSqlInterpolatedAsync($"IF OBJECT_ID(N'dbo.TaiKhoanDangNhap', N'U') IS NOT NULL DELETE FROM dbo.TaiKhoanDangNhap WHERE MaNguoiDung = {user.MaNguoiDung}");
         await tx.CommitAsync();
+        if (value.Enabled)
+            AuthService.ClearLoginAttempts(user.TenDangNhap);
     }
 }

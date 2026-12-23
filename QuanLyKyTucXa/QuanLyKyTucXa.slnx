@@ -5,4 +5,7 @@
     <Project Path="src/QuanLyKyTucXa.Infrastructure/QuanLyKyTucXa.Infrastructure.csproj" />
     <Project Path="src/QuanLyKyTucXa.WinForms/QuanLyKyTucXa.WinForms.csproj" />
   </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/QuanLyKyTucXa.Tests/QuanLyKyTucXa.Tests.csproj" Id="87d21cec-6d65-4f8a-b526-f47b3e0a3273" />
+  </Folder>
 </Solution>

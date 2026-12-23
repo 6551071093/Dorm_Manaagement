@@ -1,4 +1,6 @@
-using QuanLyKyTucXa.Helpers;
+using System.Drawing.Printing;
+using Serilog;
+using QuanLyKyTucXa.WinForms.Helpers;
 using QuanLyKyTucXa.Infrastructure.AdoNet;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
@@ -74,7 +76,18 @@ public sealed class FrmBaoCao : Form
         AutoScaleDimensions = new SizeF(96F, 96F);
         AutoScaleMode = AutoScaleMode.Dpi;
         BuildUi();
-        UITheme.Apply(this);
+        StandardPageStyle.StylePageForm(this);
+        StandardPageStyle.StyleGrid(_dgvBaoCao, DeviceDpi);
+        _lblTitle.Font = StandardPageStyle.CreateTitleFont();
+        _lblTitle.ForeColor = StandardPageStyle.TitleColor;
+        _lblSummary.Font = StandardPageStyle.CreateBodyFont();
+        _lblSummary.ForeColor = StandardPageStyle.MutedColor;
+        StandardPageStyle.StylePrimaryButton(_btnXem, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnMoDashboard, DeviceDpi);
+        StandardPageStyle.StylePrimaryButton(_btnInHoaDon, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnInBaoCao, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnXuatExcel, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_btnDong, DeviceDpi);
         Load += async (_, _) => await InitializeAndLoadAsync();
     }
 
@@ -548,9 +561,15 @@ public sealed class FrmBaoCao : Form
         {
             MessageBox.Show(this, ex.Message, "In hóa đơn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
+        catch (InvalidPrinterException ex)
+        {
+            Log.Warning(ex, "Không tìm thấy máy in khi xem trước hóa đơn");
+            MessageBox.Show(this, "Máy tính chưa cài đặt máy in mặc định. Vui lòng cài máy in hoặc Microsoft Print to PDF rồi thử lại.", "In hóa đơn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
         catch (Exception ex)
         {
-            MessageBox.Show(this, "Không thể mở xem trước hóa đơn: " + ex.Message, "In hóa đơn", MessageBoxButtons.OK, MessageBoxIcon.Error);
+            Log.Error(ex, "Không thể mở xem trước hóa đơn");
+            MessageBox.Show(this, "Không thể mở xem trước hóa đơn. Vui lòng thử lại.", "In hóa đơn", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
     }
 
@@ -562,21 +581,34 @@ public sealed class FrmBaoCao : Form
             return;
         }
 
-        var (headers, rows) = ExtractGridData();
-        using var doc = new GridReportPrintDocument(
-            $"BÁO CÁO: {_cboReportType.Text.ToUpperInvariant()}",
-            $"Ngày in: {DateTime.Now:dd/MM/yyyy HH:mm}   •   {_lblSummary.Text}",
-            headers,
-            rows);
-
-        using var preview = new PrintPreviewDialog
+        try
         {
-            Document = doc,
-            Width = 1040,
-            Height = 780,
-            StartPosition = FormStartPosition.CenterParent
-        };
-        preview.ShowDialog(this);
+            var (headers, rows) = ExtractGridData();
+            using var doc = new GridReportPrintDocument(
+                $"BÁO CÁO: {_cboReportType.Text.ToUpperInvariant()}",
+                $"Ngày in: {DateTime.Now:dd/MM/yyyy HH:mm}   •   {_lblSummary.Text}",
+                headers,
+                rows);
+
+            using var preview = new PrintPreviewDialog
+            {
+                Document = doc,
+                Width = 1040,
+                Height = 780,
+                StartPosition = FormStartPosition.CenterParent
+            };
+            preview.ShowDialog(this);
+        }
+        catch (InvalidPrinterException ex)
+        {
+            Log.Warning(ex, "Không tìm thấy máy in khi xem trước báo cáo");
+            MessageBox.Show(this, "Máy tính chưa cài đặt máy in mặc định. Vui lòng cài máy in hoặc Microsoft Print to PDF rồi thử lại.", "In báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Không thể mở xem trước báo cáo");
+            MessageBox.Show(this, "Không thể mở xem trước báo cáo. Vui lòng thử lại.", "In báo cáo", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
     }
 
     private async Task ExportExcelAsync()

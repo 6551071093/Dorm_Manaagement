@@ -4,6 +4,7 @@ using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
 using QuanLyKyTucXa.WinForms.Helpers;
+using Serilog;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Rooms;
 
@@ -21,6 +22,7 @@ public sealed partial class FrmHopDong : Form
     private readonly string _connectionString = string.Empty;
     private readonly AuthSession? _session;
     private int _loadVersion;
+    private bool _busy;
 
     public event EventHandler? ReturnHomeRequested;
 
@@ -124,6 +126,7 @@ public sealed partial class FrmHopDong : Form
     private void ConfigureGrid()
     {
         UITheme.StyleGrid(dgvHopDong);
+        StandardPageStyle.EnableDoubleBuffering(dgvHopDong);
         dgvHopDong.AutoGenerateColumns = false;
         dgvHopDong.BackgroundColor = BackColor;
         dgvHopDong.GridColor = Color.FromArgb(216, 221, 230);
@@ -254,64 +257,100 @@ public sealed partial class FrmHopDong : Form
 
     private async Task TransferAsync()
     {
-        var row=Selected();if(row is null)return;
+        if (_busy) return;
+        var row = Selected(); if (row is null) return;
+        _busy = true;
         try
         {
-            var beds=await Service.GetAvailableBedsAsync(row.ContractId);if(beds.Count==0){MessageBox.Show(this,"Không có giường trống phù hợp.","Chuyển phòng");return;}
-            using var dialog=new BedPickerDialog(beds);if(dialog.ShowDialog(this)!=DialogResult.OK||dialog.SelectedBed is null)return;
-            var checklist=await AssetService.GetChecklistAsync(row.ContractId);
-            using var handover=new HandoverDialog(checklist,"Xác nhận chuyển phòng");if(handover.ShowDialog(this)!=DialogResult.OK)return;
-            await Service.TransferAsync(row.ContractId,dialog.SelectedBed.BedId,handover.Note,handover.AssetsInspected,
-                handover.CompensationCollected,handover.PaymentMethod,handover.Items);
+            var beds = await Service.GetAvailableBedsAsync(row.ContractId);
+            if (IsDisposed || Disposing) return;
+            if (beds.Count == 0) { MessageBox.Show(this, "Không có giường trống phù hợp.", "Chuyển phòng"); return; }
+            using var dialog = new BedPickerDialog(beds);
+            if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedBed is null) return;
+            var targetBed = dialog.SelectedBed.BedId;
+            var checklist = await AssetService.GetChecklistAsync(row.ContractId);
+            if (IsDisposed || Disposing) return;
+            using var handover = new HandoverDialog(checklist, "Xác nhận chuyển phòng", async h =>
+                await Service.TransferAsync(row.ContractId, targetBed, h.Note, h.AssetsInspected,
+                    h.CompensationCollected, h.PaymentMethod, h.Items));
+            if (handover.ShowDialog(this) != DialogResult.OK) return;
             await ReloadAsync();
-            MessageBox.Show(this,"Đã lưu biên bản bàn giao phòng cũ, nhận phòng mới và cập nhật hợp đồng trong cùng transaction.","Chuyển phòng",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, "Đã lưu biên bản bàn giao phòng cũ, nhận phòng mới và cập nhật hợp đồng trong cùng transaction.", "Chuyển phòng", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        catch(Exception ex){Error(ex);}
+        catch (Exception ex) { if (!IsDisposed && !Disposing) Error(ex, "Không thể chuyển phòng."); }
+        finally { _busy = false; }
     }
     private async Task RenewAsync()
     {
-        var row=Selected();if(row is null)return;
-        if(row.Outstanding>0){MessageBox.Show(this,$"Hợp đồng còn công nợ {row.Outstanding:N0} đồng. Cần thanh toán trước khi gia hạn.","Chưa thể gia hạn",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-        using var dialog=new RenewalDateDialog(row.End);if(dialog.ShowDialog(this)!=DialogResult.OK)return;
-        try{await Service.RenewAsync(row.ContractId,dialog.NewEndDate);await ReloadAsync();MessageBox.Show(this,"Đã gia hạn hợp đồng.","Gia hạn",MessageBoxButtons.OK,MessageBoxIcon.Information);}
-        catch(Exception ex){Error(ex);}
+        if (_busy) return;
+        var row = Selected(); if (row is null) return;
+        if (row.Outstanding > 0) { MessageBox.Show(this, $"Hợp đồng còn công nợ {row.Outstanding:N0} đồng. Cần thanh toán trước khi gia hạn.", "Chưa thể gia hạn", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        using var dialog = new RenewalDateDialog(row.End); if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        _busy = true;
+        try
+        {
+            await Service.RenewAsync(row.ContractId, dialog.NewEndDate);
+            if (IsDisposed || Disposing) return;
+            await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, "Đã gia hạn hợp đồng.", "Gia hạn", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
+        catch (Exception ex) { if (!IsDisposed && !Disposing) Error(ex, "Không thể gia hạn hợp đồng."); }
+        finally { _busy = false; }
     }
     private async Task CheckoutAsync()
     {
-        var row=Selected();if(row is null)return;
-        if(row.Outstanding>0){MessageBox.Show(this,$"Hợp đồng còn công nợ {row.Outstanding:N0} đồng. Cần thu đủ trước khi trả phòng.","Chưa thể trả phòng",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
+        if (_busy) return;
+        var row = Selected(); if (row is null) return;
+        if (row.Outstanding > 0) { MessageBox.Show(this, $"Hợp đồng còn công nợ {row.Outstanding:N0} đồng. Cần thu đủ trước khi trả phòng.", "Chưa thể trả phòng", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+        _busy = true;
         try
         {
-            var checklist=await AssetService.GetChecklistAsync(row.ContractId);
-            using var handover=new HandoverDialog(checklist,"Xác nhận trả phòng");if(handover.ShowDialog(this)!=DialogResult.OK)return;
-            await Service.CheckoutAsync(row.ContractId,handover.Note,handover.AssetsInspected,
-                handover.CompensationCollected,handover.PaymentMethod,handover.Items);
-            await ReloadAsync();MessageBox.Show(this,"Đã lưu biên bản bàn giao, thanh lý hợp đồng và cập nhật giường trống.","Trả phòng",MessageBoxButtons.OK,MessageBoxIcon.Information);
+            var checklist = await AssetService.GetChecklistAsync(row.ContractId);
+            if (IsDisposed || Disposing) return;
+            using var handover = new HandoverDialog(checklist, "Xác nhận trả phòng", async h =>
+                await Service.CheckoutAsync(row.ContractId, h.Note, h.AssetsInspected,
+                    h.CompensationCollected, h.PaymentMethod, h.Items));
+            if (handover.ShowDialog(this) != DialogResult.OK) return;
+            await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, "Đã lưu biên bản bàn giao, thanh lý hợp đồng và cập nhật giường trống.", "Trả phòng", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
-        catch(Exception ex){Error(ex);}
+        catch (Exception ex) { if (!IsDisposed && !Disposing) Error(ex, "Không thể trả phòng."); }
+        finally { _busy = false; }
     }
-    private RoomAssetHandoverService AssetService=>new(()=>QuanLyKyTucXa.Infrastructure.Data.Context.AppDbContextFactory.Create(_connectionString),_session);
+    private RoomAssetHandoverService AssetService => new(() => AppDbContextFactory.Create(_connectionString), _session);
     private async Task ShowHistoryAsync()
     {
-        var row=Selected();if(row is null)return;
+        if (_busy) return;
+        var row = Selected(); if (row is null) return;
+        _busy = true;
         try
         {
-            var minutes=await AssetService.GetHistoryAsync(row.ContractId);
-            var lines=new List<string>{$"Hợp đồng: {row.ContractId}",$"Sinh viên: {row.StudentName} ({row.StudentId})",$"Phòng/giường hiện tại: {row.RoomId} / {row.BedId}","",
+            var minutes = await AssetService.GetHistoryAsync(row.ContractId);
+            if (IsDisposed || Disposing) return;
+            var lines = new List<string>{$"Hợp đồng: {row.ContractId}",$"Sinh viên: {row.StudentName} ({row.StudentId})",$"Phòng/giường hiện tại: {row.RoomId} / {row.BedId}","",
                 "LỊCH SỬ HỢP ĐỒNG",string.IsNullOrWhiteSpace(row.History)?"Chưa có ghi chú.":row.History!,"","BIÊN BẢN BÀN GIAO"};
-            if(minutes.Count==0)lines.Add("Chưa có biên bản chi tiết.");
-            foreach(var minute in minutes.GroupBy(x=>x.MinuteId).Select(x=>x.First()))
+            if (minutes.Count == 0) lines.Add("Chưa có biên bản chi tiết.");
+            foreach (var minute in minutes.GroupBy(x => x.MinuteId).Select(x => x.First()))
             {
                 lines.Add($"{minute.Type} — {minute.Date:dd/MM/yyyy HH:mm} — phòng {minute.RoomId}, giường {minute.BedId} — người lập: {minute.Recorder}");
-                if(!string.IsNullOrWhiteSpace(minute.MinuteNote))lines.Add($"  Ghi chú: {minute.MinuteNote}");
-                foreach(var item in minutes.Where(x=>x.MinuteId==minute.MinuteId&&x.AssetName is not null))
-                    lines.Add($"  • {item.AssetName}: {item.QuantityGiven} ({item.ConditionGiven}) → {item.QuantityNow} ({item.ConditionNow}); bồi thường {item.Compensation:N0} đ{(string.IsNullOrWhiteSpace(item.ItemNote)?"":$"; {item.ItemNote}")}");
+                if (!string.IsNullOrWhiteSpace(minute.MinuteNote)) lines.Add($"  Ghi chú: {minute.MinuteNote}");
+                foreach (var item in minutes.Where(x => x.MinuteId == minute.MinuteId && x.AssetName is not null))
+                    lines.Add($"  • {item.AssetName}: {item.QuantityGiven} ({item.ConditionGiven}) → {item.QuantityNow} ({item.ConditionNow}); bồi thường {item.Compensation:N0} đ{(string.IsNullOrWhiteSpace(item.ItemNote) ? "" : $"; {item.ItemNote}")}");
             }
-            using var dialog=new HandoverHistoryDialog(string.Join(Environment.NewLine,lines));dialog.ShowDialog(this);
+            using var dialog = new HandoverHistoryDialog(string.Join(Environment.NewLine, lines)); dialog.ShowDialog(this);
         }
-        catch(Exception ex){Error(ex);}
+        catch (Exception ex) { if (!IsDisposed && !Disposing) Error(ex, "Không thể tải lịch sử bàn giao."); }
+        finally { _busy = false; }
     }
-    private void Error(Exception ex)=>MessageBox.Show(this,ex.Message,"Hợp đồng",MessageBoxButtons.OK,MessageBoxIcon.Warning);
+    private void Error(Exception ex, string fallback = "Không thể thực hiện thao tác trên hợp đồng.")
+    {
+        if (ex is not (InvalidOperationException or UnauthorizedAccessException))
+            Log.Error(ex, "Lỗi thao tác hợp đồng");
+        MessageBox.Show(this, ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : fallback, "Hợp đồng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
 }
 
 internal static class ContractDialogLayout
@@ -417,8 +456,12 @@ internal sealed class HandoverDialog:Form
     public string PaymentMethod=>_method.Text;
     public IReadOnlyList<HandoverAssetLine> Items { get; private set; } = [];
 
-    public HandoverDialog(HandoverChecklist checklist,string title)
+    private readonly Func<HandoverDialog, Task>? _onConfirm;
+    private bool _saving;
+
+    public HandoverDialog(HandoverChecklist checklist, string title, Func<HandoverDialog, Task>? onConfirm = null)
     {
+        _onConfirm = onConfirm;
         Text=title;Width=1050;Height=650;StartPosition=FormStartPosition.CenterParent;
         MinimumSize = LogicalToDeviceUnits(new Size(580, 430));
         _method.Items.AddRange(["Tiền mặt","Chuyển khoản VietQR","Chuyển khoản ngân hàng"]);_method.SelectedIndex=0;
@@ -453,16 +496,53 @@ internal sealed class HandoverDialog:Form
         layout.Controls.Add(payment, 0, 5);
         var save = new Button { Text = title };
         ContractDialogLayout.AddActions(this, layout, save);
-        save.Click+=(_,_)=>
+        var cancel = CancelButton as Button;
+        save.Click += async (_, _) =>
         {
+            if (_saving) return;
             _assets.EndEdit();
-            if(!_inspected.Checked){MessageBox.Show(this,"Hãy xác nhận đã đối chiếu tài sản với biên bản.","Bàn giao",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-            if(!TryReadItems(out var items))return;
-            var hasDamage=items.Any(HasDamage);var total=items.Sum(x=>x.Compensation);
-            if(hasDamage&&(total<=0||!_collected.Checked||(string.IsNullOrWhiteSpace(Note)&&items.All(x=>string.IsNullOrWhiteSpace(x.Note))))){MessageBox.Show(this,"Có thiếu/hư hỏng: nhập tiền bồi thường cho tài sản, mô tả và xác nhận đã lập biên bản, thực thu.","Bàn giao",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-            if(!hasDamage&&total>0){MessageBox.Show(this,"Chỉ nhập tiền bồi thường cho tài sản bị thiếu hoặc hư hỏng.","Bàn giao",MessageBoxButtons.OK,MessageBoxIcon.Warning);return;}
-            Items=items;DialogResult=DialogResult.OK;Close();
+            if (!_inspected.Checked) { MessageBox.Show(this, "Hãy xác nhận đã đối chiếu tài sản với biên bản.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (!TryReadItems(out var items)) return;
+            var hasDamage = items.Any(HasDamage); var total = items.Sum(x => x.Compensation);
+            if (hasDamage && (total <= 0 || !_collected.Checked || (string.IsNullOrWhiteSpace(Note) && items.All(x => string.IsNullOrWhiteSpace(x.Note))))) { MessageBox.Show(this, "Có thiếu/hư hỏng: nhập tiền bồi thường cho tài sản, mô tả và xác nhận đã lập biên bản, thực thu.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            if (!hasDamage && total > 0) { MessageBox.Show(this, "Chỉ nhập tiền bồi thường cho tài sản bị thiếu hoặc hư hỏng.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning); return; }
+            Items = items;
+            if (_onConfirm is null)
+            {
+                DialogResult = DialogResult.OK;
+                Close();
+                return;
+            }
+            _saving = true;
+            save.Enabled = false;
+            if (cancel is not null) cancel.Enabled = false;
+            UseWaitCursor = true;
+            try
+            {
+                await _onConfirm(this);
+                if (IsDisposed || Disposing) return;
+                DialogResult = DialogResult.OK;
+                Close();
+            }
+            catch (Exception ex)
+            {
+                if (ex is not (InvalidOperationException or UnauthorizedAccessException))
+                    Log.Error(ex, "Lỗi lưu biên bản bàn giao");
+                if (!IsDisposed && !Disposing)
+                    MessageBox.Show(this, ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : "Không lưu được biên bản bàn giao. Vui lòng thử lại.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            }
+            finally
+            {
+                _saving = false;
+                if (!IsDisposed && !Disposing)
+                {
+                    save.Enabled = true;
+                    if (cancel is not null) cancel.Enabled = true;
+                    UseWaitCursor = false;
+                }
+            }
         };
+        FormClosing += (_, e) => { if (_saving) e.Cancel = true; };
         UpdateCompensationState();
     }
 
@@ -478,10 +558,24 @@ internal sealed class HandoverDialog:Form
         _assets.Columns.Add(new DataGridViewTextBoxColumn{Name="Note",HeaderText="Ghi chú",FillWeight=125});
         _assets.CellValueChanged+=(_,_)=>UpdateCompensationState();_assets.RowsRemoved+=(_,_)=>UpdateCompensationState();
         _assets.DataError+=(_,e)=>e.ThrowException=false;
-        foreach(var item in items)
+        _assets.UserDeletingRow += (_, e) =>
         {
-            var index=_assets.Rows.Add(item.Name,item.QuantityGiven,item.QuantityNow,item.ConditionGiven,item.ConditionNow,item.Compensation,item.Note??"");
-            if(fixedBaseline){_assets.Rows[index].Cells[1].ReadOnly=true;_assets.Rows[index].Cells[3].ReadOnly=true;}
+            if (e.Row?.Tag as string == "baseline")
+            {
+                e.Cancel = true;
+                MessageBox.Show(this, "Không được xóa dòng tài sản thuộc biên bản nhận phòng gốc.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            }
+        };
+        foreach (var item in items)
+        {
+            var index = _assets.Rows.Add(item.Name, item.QuantityGiven, item.QuantityNow, item.ConditionGiven, item.ConditionNow, item.Compensation, item.Note ?? "");
+            if (fixedBaseline)
+            {
+                _assets.Rows[index].Tag = "baseline";
+                _assets.Rows[index].Cells[0].ReadOnly = true;
+                _assets.Rows[index].Cells[1].ReadOnly = true;
+                _assets.Rows[index].Cells[3].ReadOnly = true;
+            }
         }
     }
     private static DataGridViewComboBoxColumn ConditionColumn(string name,string header)
@@ -500,13 +594,15 @@ internal sealed class HandoverDialog:Form
         foreach(DataGridViewRow row in _assets.Rows)
         {
             var name=Convert.ToString(row.Cells[0].Value)?.Trim();if(string.IsNullOrEmpty(name))continue;
-            if(!int.TryParse(Convert.ToString(row.Cells[1].Value),out var given)||!int.TryParse(Convert.ToString(row.Cells[2].Value),out var now))
-            {MessageBox.Show(this,$"Số lượng giao/trả của '{name}' phải là số nguyên.","Bàn giao",MessageBoxButtons.OK,MessageBoxIcon.Warning);return false;}
-            var compensationText=Convert.ToString(row.Cells[5].Value);
-            if(!string.IsNullOrWhiteSpace(compensationText)&&!decimal.TryParse(compensationText,NumberStyles.Number,CultureInfo.CurrentCulture,out _))
-            {MessageBox.Show(this,$"Tiền bồi thường của '{name}' không hợp lệ.","Bàn giao",MessageBoxButtons.OK,MessageBoxIcon.Warning);return false;}
-            var compensation=string.IsNullOrWhiteSpace(compensationText)?0:decimal.Parse(compensationText!,NumberStyles.Number,CultureInfo.CurrentCulture);
-            items.Add(new HandoverAssetLine(name,given,now,Convert.ToString(row.Cells[3].Value)??"Tốt",Convert.ToString(row.Cells[4].Value)??"Tốt",compensation,Convert.ToString(row.Cells[6].Value)));
+            if (!int.TryParse(Convert.ToString(row.Cells[1].Value), out var given) || !int.TryParse(Convert.ToString(row.Cells[2].Value), out var now) || given < 0 || now < 0)
+            { MessageBox.Show(this, $"Số lượng giao/trả của '{name}' phải là số nguyên không âm.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+            var compensationText = Convert.ToString(row.Cells[5].Value);
+            var compensation = 0m;
+            if (!string.IsNullOrWhiteSpace(compensationText) && !decimal.TryParse(compensationText, NumberStyles.Number, CultureInfo.CurrentCulture, out compensation))
+            { MessageBox.Show(this, $"Tiền bồi thường của '{name}' không hợp lệ.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+            if (compensation < 0m)
+            { MessageBox.Show(this, $"Tiền bồi thường của '{name}' không được âm.", "Bàn giao", MessageBoxButtons.OK, MessageBoxIcon.Warning); return false; }
+            items.Add(new HandoverAssetLine(name, given, now, Convert.ToString(row.Cells[3].Value) ?? "Tốt", Convert.ToString(row.Cells[4].Value) ?? "Tốt", compensation, Convert.ToString(row.Cells[6].Value)));
         }
         return true;
     }

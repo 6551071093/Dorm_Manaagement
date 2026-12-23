@@ -1,6 +1,8 @@
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
+using QuanLyKyTucXa.WinForms.Helpers;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Invoices;
 
@@ -115,13 +117,15 @@ public sealed class FrmHoaDon : Form
 
     private void BuildUi()
     {
-        var filterBar = new FlowLayoutPanel
+        StandardPageStyle.StyleGrid(_gridInvoices, DeviceDpi);
+        StandardPageStyle.StyleGrid(_gridDetails, DeviceDpi);
+
+        var filterFlow = new FlowLayoutPanel
         {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(8, 6, 8, 4),
-            WrapContents = true
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), 0, 0)
         };
 
         _monthFilter.Items.Add("Tất cả tháng");
@@ -160,22 +164,27 @@ public sealed class FrmHoaDon : Form
             else ReturnHomeRequested.Invoke(this, EventArgs.Empty);
         };
 
-        filterBar.Controls.AddRange([
-            _monthFilter, _yearFilter, _roomFilter, _statusFilter,
-            _search, _find, _refresh, _close
-        ]);
+        _monthFilter.Margin = _yearFilter.Margin = _roomFilter.Margin = _statusFilter.Margin = _search.Margin =
+            new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        StandardPageStyle.StylePrimaryButton(_find, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_refresh, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_close, DeviceDpi);
+        _find.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        _refresh.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), 0, 0);
 
-        var actionBar = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Top,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(8, 4, 8, 4),
-            WrapContents = true
-        };
+        filterFlow.Controls.AddRange([
+            _monthFilter, _yearFilter, _roomFilter, _statusFilter,
+            _search, _find, _refresh
+        ]);
 
         var isStaff = AuthPolicy.Can(_session, AppPermission.Staff);
         _generateRoom.Visible = _generateBulk.Visible = _addExtra.Visible = _cancelInvoice.Visible = _pay.Visible = isStaff;
+
+        StandardPageStyle.StylePrimaryButton(_pay, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_generateRoom, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_generateBulk, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_addExtra, DeviceDpi);
+        StandardPageStyle.StyleDangerButton(_cancelInvoice, DeviceDpi);
 
         _generateRoom.Click += async (_, _) => await GenerateSingleRoomAsync();
         _generateBulk.Click += async (_, _) => await GenerateBulkAsync();
@@ -183,15 +192,11 @@ public sealed class FrmHoaDon : Form
         _cancelInvoice.Click += async (_, _) => await CancelInvoiceAsync();
         _pay.Click += async (_, _) => await OpenPaymentDialogAsync();
 
-        actionBar.Controls.AddRange([
-            _generateRoom, _generateBulk, _addExtra, _cancelInvoice, _pay, _progress, _statusLabel
-        ]);
-
         var split = new SplitContainer
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Horizontal,
-            SplitterDistance = 370
+            SplitterDistance = 360
         };
         split.Panel1.Controls.Add(_gridInvoices);
 
@@ -199,8 +204,13 @@ public sealed class FrmHoaDon : Form
         {
             Text = "Chi tiết khoản thu của hóa đơn đang chọn",
             Dock = DockStyle.Fill,
+            Font = StandardPageStyle.CreateBodyFont(),
+            ForeColor = StandardPageStyle.TitleColor,
+            BackColor = StandardPageStyle.PageBack,
             Padding = new Padding(8)
         };
+        _detailSummary.Font = StandardPageStyle.CreateHeaderFont();
+        _detailSummary.ForeColor = StandardPageStyle.TitleColor;
         detailGroup.Controls.Add(_gridDetails);
         detailGroup.Controls.Add(_detailSummary);
         split.Panel2.Controls.Add(detailGroup);
@@ -214,9 +224,14 @@ public sealed class FrmHoaDon : Form
         };
         _gridDetails.DataBindingComplete += (_, _) => FormatDetailGrid();
 
-        Controls.Add(split);
-        Controls.Add(actionBar);
-        Controls.Add(filterBar);
+        StandardPageStyle.CreateFourRowShell(
+            this,
+            "Quản lý hóa đơn và thu tiền",
+            filterFlow,
+            split,
+            _statusLabel,
+            [_close, _cancelInvoice, _addExtra, _generateBulk, _generateRoom, _pay],
+            _progress);
     }
 
     private void FormatInvoiceGrid()

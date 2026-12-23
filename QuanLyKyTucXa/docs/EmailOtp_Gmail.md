@@ -40,7 +40,7 @@ File local là cấu hình riêng cho môi trường phát triển, không mã h
 ## Database và tài khoản cũ
 
 - Máy hiện tại đã được bổ sung bảng TaiKhoanOtp, không nạp lại dữ liệu.
-- Máy thành viên chạy lại **05_UpdateSchema_Catalog.sql** để thêm bảng OTP; script không reset mật khẩu hay xóa hồ sơ.
+- Bảng `dbo.TaiKhoanOtp` đã được gộp sẵn trong **01_CreateDatabase_Tables.sql** (gồm cả cột `Stage`). Database mới chỉ cần chạy đủ `01 → 02 → 03 → 04`.
 - Admin mở Hệ thống > Quản lý tài khoản > Sửa, nhập email thật cho tài khoản cần dùng OTP. Không tự gán Gmail gửi thư vào bất kỳ tài khoản người dùng nào.
 - Tài khoản cũ chưa có email vẫn đăng nhập được; cần Admin cập nhật email trước khi dùng Quên mật khẩu. Không thể dùng email chưa lưu để nhận mã cho tài khoản khác.
 - Bản LatestData loại thông tin email cá nhân; máy nhận bản demo phải cập nhật email thật cho tài khoản muốn dùng OTP. Không xuất OTP hoặc cấu hình SMTP trong bản bàn giao.
@@ -58,7 +58,7 @@ Nút Nhập lại quay về bước Email, bỏ phiên đang giữ và xóa mậ
 
 Các ô mật khẩu và xác nhận dài toàn hàng, chỉ các ô của bước hiện tại hiển thị. Khung tự thu gọn theo nội dung và giữ hàng nút phía dưới.
 
-Database mới/của thành viên chạy lại **05_UpdateSchema_Catalog.sql** để bổ sung cột Stage cho TaiKhoanOtp. Database máy hiện tại đã được cập nhật cột này. Không chạy lại 01/04 hoặc LatestData chỉ để cập nhật luồng OTP.
+Database mới chỉ cần chạy bộ **`01 → 02 → 03 → 04`** (đã gộp sẵn bảng `TaiKhoanOtp` và cột `Stage` trong `01_CreateDatabase_Tables.sql`). Với database cũ đang có dữ liệu thật, hãy sao lưu trước khi cập nhật schema.
 
 Gửi thư thật cần mật khẩu ứng dụng Gmail hợp lệ trong cấu hình cục bộ. Lượt chỉnh luồng ba bước không tự gửi thư, không tự đặt lại tài khoản và không đọc/hiển thị mật khẩu SMTP.
 ## Nút gửi lại và chẩn đoán Gmail

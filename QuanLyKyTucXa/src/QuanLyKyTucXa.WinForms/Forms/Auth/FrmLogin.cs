@@ -1,3 +1,4 @@
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
 
@@ -30,7 +31,7 @@ public partial class FrmLogin : Form
         UseWaitCursor = true;
         try { Session = await _service.LoginAsync(txtUsername.Text, txtPassword.Text); }
         catch (InvalidOperationException ex) { lblMessage.Text = ex.Message; }
-        catch (Exception) { lblMessage.Text = "Không kết nối được hệ thống. Vui lòng thử lại hoặc liên hệ quản trị viên."; }
+        catch (Exception ex) { Log.Error(ex, "Lỗi đăng nhập cho tài khoản {Username}", txtUsername.Text.Trim()); lblMessage.Text = "Không kết nối được hệ thống. Vui lòng thử lại hoặc liên hệ quản trị viên."; }
         finally
         {
             _busy = false;

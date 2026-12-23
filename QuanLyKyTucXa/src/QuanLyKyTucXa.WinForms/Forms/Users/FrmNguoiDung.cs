@@ -13,6 +13,7 @@ public partial class FrmNguoiDung : Form
     public FrmNguoiDung()
     {
         InitializeComponent();
+        QuanLyKyTucXa.WinForms.Helpers.StandardPageStyle.EnableDoubleBuffering(dgvUsers);
         dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { Name = "FailedAttempts", DataPropertyName = "FailedAttempts", HeaderText = "Số lần sai", FillWeight = 10, MinimumWidth = 82 });
         dgvUsers.Columns.Add(new DataGridViewTextBoxColumn { Name = "LoginLocked", DataPropertyName = "LoginLocked", HeaderText = "Khóa do đăng nhập", FillWeight = 15, MinimumWidth = 140 });
         cboRole.Items.AddRange(new object[] { "Tất cả vai trò", "Admin", "NhanVien", "SinhVien" });

@@ -156,25 +156,53 @@ public sealed class DienNuocService(Func<AppDbContext> createDb, AuthSession? se
         await tx.CommitAsync();
     }
 
-    public async Task<UtilityRates> GetActiveUtilityRatesAsync()
+    public async Task<UtilityRates> GetActiveUtilityRatesAsync(DateOnly? referenceDate = null)
     {
         await using var db = createDb();
         await AuthPolicy.RequireAsync(db, session, AppPermission.Staff);
-        return await ReadActiveUtilityRatesAsync(db);
+        return await ReadActiveUtilityRatesAsync(db, referenceDate);
     }
 
-    internal static async Task<UtilityRates> ReadActiveUtilityRatesAsync(AppDbContext db)
+    internal static async Task<UtilityRates> ReadActiveUtilityRatesAsync(AppDbContext db, DateOnly? referenceDate = null)
     {
+        var effectiveDate = referenceDate ?? DateOnly.FromDateTime(DateTime.Today);
         var activeRates = await db.BangGia.AsNoTracking()
-            .Where(x => x.TrangThai)
+            .Where(x => x.TrangThai && x.NgayApDung <= effectiveDate)
             .OrderByDescending(x => x.NgayApDung)
             .ThenByDescending(x => x.MaBangGia)
             .ToListAsync();
 
-        var electricity = activeRates
-            .FirstOrDefault(x => x.TenDichVu.Contains("điện", StringComparison.OrdinalIgnoreCase))?.DonGia ?? 0m;
-        var water = activeRates
-            .FirstOrDefault(x => x.TenDichVu.Contains("nước", StringComparison.OrdinalIgnoreCase))?.DonGia ?? 0m;
+        static bool IsElectricExcluded(string name) =>
+            name.Contains("xe điện", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("sạc", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("gửi xe", StringComparison.OrdinalIgnoreCase);
+
+        static bool IsWaterExcluded(string name) =>
+            name.Contains("uống", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("đóng bình", StringComparison.OrdinalIgnoreCase)
+            || name.Contains("lọc", StringComparison.OrdinalIgnoreCase);
+
+        var electricity = activeRates.FirstOrDefault(x =>
+                string.Equals(x.DonViTinh.Trim(), "kWh", StringComparison.OrdinalIgnoreCase)
+                && x.TenDichVu.Contains("điện", StringComparison.OrdinalIgnoreCase)
+                && !IsElectricExcluded(x.TenDichVu))?.DonGia
+            ?? activeRates.FirstOrDefault(x =>
+                (x.TenDichVu.Contains("tiền điện", StringComparison.OrdinalIgnoreCase)
+                    || x.TenDichVu.Contains("điện sinh hoạt", StringComparison.OrdinalIgnoreCase))
+                && !IsElectricExcluded(x.TenDichVu))?.DonGia
+            ?? 0m;
+
+        var water = activeRates.FirstOrDefault(x =>
+                (string.Equals(x.DonViTinh.Trim(), "m³", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(x.DonViTinh.Trim(), "m3", StringComparison.OrdinalIgnoreCase)
+                    || string.Equals(x.DonViTinh.Trim(), "khối", StringComparison.OrdinalIgnoreCase))
+                && x.TenDichVu.Contains("nước", StringComparison.OrdinalIgnoreCase)
+                && !IsWaterExcluded(x.TenDichVu))?.DonGia
+            ?? activeRates.FirstOrDefault(x =>
+                (x.TenDichVu.Contains("tiền nước", StringComparison.OrdinalIgnoreCase)
+                    || x.TenDichVu.Contains("nước sinh hoạt", StringComparison.OrdinalIgnoreCase))
+                && !IsWaterExcluded(x.TenDichVu))?.DonGia
+            ?? 0m;
 
         return new UtilityRates(electricity, water);
     }

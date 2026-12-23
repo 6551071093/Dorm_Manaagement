@@ -14,6 +14,12 @@ public sealed partial class AuthService(Func<AppDbContext> createDb, IOtpEmailSe
     private static readonly ConcurrentDictionary<string, (int Count, DateTimeOffset Until)> Attempts = new(StringComparer.OrdinalIgnoreCase);
     private static readonly string DummyHash = PasswordHash.Create("dummy-" + Guid.NewGuid().ToString("N"));
 
+    internal static void ClearLoginAttempts(string username)
+    {
+        if (!string.IsNullOrWhiteSpace(username))
+            Attempts.TryRemove(username.Trim(), out _);
+    }
+
     public Task SendResetOtpAsync(string email) => RequestPasswordOtpAsync(email);
     public Task ResetPasswordWithOtpAsync(string username, string email, string grant, string newPassword) => ResetPasswordWithGrantAsync(username, email, grant, newPassword);
 
@@ -30,19 +36,15 @@ public sealed partial class AuthService(Func<AppDbContext> createDb, IOtpEmailSe
             var valid = PasswordHash.Verify(password, account?.MatKhauHash ?? DummyHash, out var upgrade);
             return (Valid: valid, Upgrade: upgrade);
         });
-        if (account is not null && !account.TrangThai)
-            throw new InvalidOperationException("Tài khoản đang bị khóa hoặc chưa được kích hoạt. Liên hệ Admin để mở khóa.");
         if (account is null || !result.Valid)
         {
             Attempts.AddOrUpdate(username, (1, now.AddSeconds(30)), (_, old) => old.Until <= now ? (1, now.AddSeconds(30)) : (old.Count + 1, now.AddSeconds(30)));
-            if (account is not null)
-            {
-                var state = await repository.RecordFailureAsync(account);
-                if (state.Locked) throw new InvalidOperationException("Tài khoản đã bị khóa do sai mật khẩu 5 lần. Liên hệ Admin mở khóa.");
-                throw new InvalidOperationException($"Tên đăng nhập hoặc mật khẩu không đúng. Còn {5 - state.FailedAttempts} lần thử trước khi khóa tài khoản.");
-            }
-            throw new InvalidOperationException("Tên đăng nhập hoặc mật khẩu không đúng.");
+            if (account is not null && account.TrangThai)
+                await repository.RecordFailureAsync(account);
+            throw new InvalidOperationException("Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
         }
+        if (!account.TrangThai)
+            throw new InvalidOperationException("Tên đăng nhập hoặc mật khẩu không đúng, hoặc tài khoản đã bị khóa.");
         if (account.VaiTro is not ("Admin" or "NhanVien" or "SinhVien"))
             throw new InvalidOperationException("Tài khoản chưa được cấp vai trò hợp lệ. Liên hệ Admin.");
         string? studentId = null;

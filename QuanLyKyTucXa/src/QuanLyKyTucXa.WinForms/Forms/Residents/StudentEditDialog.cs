@@ -83,7 +83,7 @@ public partial class StudentEditDialog : Form
             lblError.ForeColor = Color.Firebrick;
             lblError.Text = "";
         }
-        catch (Exception) { lblError.Text = "Chưa tải được khoa/lớp. Kiểm tra kết nối và chạy script 05_UpdateSchema_Catalog.sql."; }
+        catch (Exception) { lblError.Text = "Chưa tải được khoa/lớp. Kiểm tra kết nối và chạy script 01_CreateDatabase_Tables.sql + 04_InsertSampleData.sql."; }
         finally { _bindingAcademic = false; if (!IsDisposed) btnLuu.Enabled = true; }
     }
     private void PopulateAcademicClasses()
@@ -142,19 +142,28 @@ public partial class StudentEditDialog : Form
     {
         lblError.Text = message;
         Control target =
-            message.Contains("CCCD") ? txtCccd :
-            message.Contains("điện thoại") ? txtSoDienThoai :
-            message.Contains("Ngày sinh") ? dtpNgaySinh :
-            message.Contains("Email") ? txtEmail :
-            message.Contains("Họ tên") ? txtHoTen :
-            message.Contains("Khoa") ? txtKhoa :
-            message.Contains("Lớp") ? txtLop :
-            message.Contains("Quê quán") ? txtQueQuan :
-            message.Contains("giới tính") ? cboGioiTinh : txtMaSv;
+            message.Contains("CCCD", StringComparison.OrdinalIgnoreCase) ? txtCccd :
+            message.Contains("điện thoại", StringComparison.OrdinalIgnoreCase) ? txtSoDienThoai :
+            message.Contains("Ngày sinh", StringComparison.OrdinalIgnoreCase) ? dtpNgaySinh :
+            message.Contains("Email", StringComparison.OrdinalIgnoreCase) ? txtEmail :
+            message.Contains("Họ tên", StringComparison.OrdinalIgnoreCase) ? txtHoTen :
+            message.Contains("Khoa", StringComparison.OrdinalIgnoreCase) ? txtKhoa :
+            message.Contains("Lớp", StringComparison.OrdinalIgnoreCase) ? txtLop :
+            message.Contains("Quê quán", StringComparison.OrdinalIgnoreCase) ? txtQueQuan :
+            message.Contains("giới tính", StringComparison.OrdinalIgnoreCase) ? cboGioiTinh : txtMaSv;
         errorProvider1.SetError(target, message);
-        if (message.Contains("CCCD") && message.Contains("điện thoại"))
+        if (message.Contains("CCCD", StringComparison.OrdinalIgnoreCase) && message.Contains("điện thoại", StringComparison.OrdinalIgnoreCase))
             errorProvider1.SetError(txtSoDienThoai, message);
-        pnlScroll.ScrollControlIntoView(target);
+        ScrollableControl? scrollHost = pnlScroll;
+        for (Control? parent = target.Parent; parent is not null; parent = parent.Parent)
+        {
+            if (parent is Panel panel && panel.AutoScroll)
+            {
+                scrollHost = panel;
+                break;
+            }
+        }
+        scrollHost?.ScrollControlIntoView(target);
     }
     private void Editor_FormClosing(object? sender, FormClosingEventArgs e)
     {

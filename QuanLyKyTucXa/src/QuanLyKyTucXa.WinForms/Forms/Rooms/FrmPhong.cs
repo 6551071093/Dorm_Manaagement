@@ -21,6 +21,7 @@ public partial class FrmPhong : Form
         _connectionString = connectionString;
         _session = session;
         InitializeComponent();
+        QuanLyKyTucXa.WinForms.Helpers.StandardPageStyle.EnableDoubleBuffering(dgvPhong);
         if (_session is not null)
         {
             btnXoa.Visible = AuthPolicy.Can(_session, AppPermission.DeleteRooms);
