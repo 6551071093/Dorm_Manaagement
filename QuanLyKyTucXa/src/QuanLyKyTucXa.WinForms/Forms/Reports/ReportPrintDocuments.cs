@@ -178,6 +178,7 @@ internal sealed class GridReportPrintDocument : PrintDocument
     private readonly string _subtitle;
     private readonly string[] _headers;
     private readonly IReadOnlyList<string[]> _rows;
+    private readonly float[]? _columnWeights;
     private int _rowIndex;
     private int _pageNumber;
 
@@ -185,12 +186,14 @@ internal sealed class GridReportPrintDocument : PrintDocument
         string title,
         string subtitle,
         string[] headers,
-        IReadOnlyList<string[]> rows)
+        IReadOnlyList<string[]> rows,
+        float[]? columnWeights = null)
     {
         _title = title;
         _subtitle = subtitle;
         _headers = headers;
         _rows = rows;
+        _columnWeights = columnWeights;
         DocumentName = "BaoCao_KTX";
         DefaultPageSettings.Landscape = headers.Length > 7;
     }
@@ -222,6 +225,7 @@ internal sealed class GridReportPrintDocument : PrintDocument
         using var muted = new SolidBrush(Color.FromArgb(71, 85, 105));
         using var headerFill = new SolidBrush(Color.FromArgb(232, 238, 247));
         using var border = new Pen(Color.FromArgb(148, 163, 184), 0.8f);
+        using var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
 
         g.DrawString(_title, fTitle, ink, left, y);
         y += 26;
@@ -229,39 +233,94 @@ internal sealed class GridReportPrintDocument : PrintDocument
         y += 24;
 
         var colCount = Math.Max(1, _headers.Length);
-        var colWidth = width / colCount;
-        const float rowHeight = 24f;
+        var colWidths = ComputeColumnWidths(width, colCount);
+        var headerHeight = MeasureRowHeight(g, _headers, fHead, colWidths, sf);
 
-        g.FillRectangle(headerFill, left, y, width, rowHeight);
-        g.DrawRectangle(border, left, y, width, rowHeight);
+        g.FillRectangle(headerFill, left, y, width, headerHeight);
+        g.DrawRectangle(border, left, y, width, headerHeight);
+        var colX = left;
         for (var c = 0; c < colCount; c++)
         {
-            var cellRect = new RectangleF(left + c * colWidth + 4, y, colWidth - 8, rowHeight);
-            using var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
+            var cw = colWidths[c];
+            var cellRect = new RectangleF(colX + 4, y + 2, Math.Max(8f, cw - 8), headerHeight - 4);
             g.DrawString(_headers[c], fHead, ink, cellRect, sf);
-            if (c > 0) g.DrawLine(border, left + c * colWidth, y, left + c * colWidth, y + rowHeight);
+            if (c > 0) g.DrawLine(border, colX, y, colX, y + headerHeight);
+            colX += cw;
         }
-        y += rowHeight;
+        y += headerHeight;
 
-        while (_rowIndex < _rows.Count && y + rowHeight <= bottom - 22)
+        var drawnOnPage = 0;
+        while (_rowIndex < _rows.Count)
         {
             var values = _rows[_rowIndex];
+            var rowHeight = MeasureRowHeight(g, values, fCell, colWidths, sf);
+            if (y + rowHeight > bottom - 22 && drawnOnPage > 0)
+                break;
+
             g.DrawRectangle(border, left, y, width, rowHeight);
+            colX = left;
             for (var c = 0; c < colCount; c++)
             {
+                var cw = colWidths[c];
                 var cellText = c < values.Length ? values[c] : "";
-                var cellRect = new RectangleF(left + c * colWidth + 4, y, colWidth - 8, rowHeight);
-                using var sf = new StringFormat { LineAlignment = StringAlignment.Center, Trimming = StringTrimming.EllipsisCharacter };
+                var cellRect = new RectangleF(colX + 4, y + 2, Math.Max(8f, cw - 8), rowHeight - 4);
                 g.DrawString(cellText, fCell, ink, cellRect, sf);
-                if (c > 0) g.DrawLine(border, left + c * colWidth, y, left + c * colWidth, y + rowHeight);
+                if (c > 0) g.DrawLine(border, colX, y, colX, y + rowHeight);
+                colX += cw;
             }
             y += rowHeight;
             _rowIndex++;
+            drawnOnPage++;
         }
 
         var footer = $"Trang {_pageNumber}  •  Tổng số dòng: {_rows.Count:N0}";
         g.DrawString(footer, fSub, muted, left, bottom - 16);
 
         e.HasMorePages = _rowIndex < _rows.Count;
+    }
+
+    private float[] ComputeColumnWidths(float totalWidth, int colCount)
+    {
+        var weights = new float[colCount];
+        if (_columnWeights is { Length: > 0 } && _columnWeights.Length == colCount)
+        {
+            for (var c = 0; c < colCount; c++)
+                weights[c] = Math.Max(1f, _columnWeights[c]);
+        }
+        else
+        {
+            var sampleCount = Math.Min(30, _rows.Count);
+            for (var c = 0; c < colCount; c++)
+            {
+                var maxLen = _headers[c].Length;
+                for (var r = 0; r < sampleCount; r++)
+                {
+                    if (c < _rows[r].Length && _rows[r][c].Length > maxLen)
+                        maxLen = _rows[r][c].Length;
+                }
+                weights[c] = Math.Clamp(maxLen, 6, 36);
+            }
+        }
+
+        var minWidth = Math.Max(42f, Math.Min(72f, totalWidth / colCount * 0.65f));
+        var remaining = Math.Max(0f, totalWidth - minWidth * colCount);
+        var weightSum = weights.Sum();
+        var widths = new float[colCount];
+        for (var c = 0; c < colCount; c++)
+            widths[c] = minWidth + (weightSum > 0f ? remaining * (weights[c] / weightSum) : 0f);
+        return widths;
+    }
+
+    private static float MeasureRowHeight(Graphics g, string[] cells, Font font, float[] colWidths, StringFormat sf)
+    {
+        var maxHeight = 0f;
+        for (var c = 0; c < colWidths.Length; c++)
+        {
+            var text = c < cells.Length ? cells[c] : "";
+            if (string.IsNullOrEmpty(text)) continue;
+            var size = g.MeasureString(text, font, new SizeF(Math.Max(16f, colWidths[c] - 8f), 200f), sf);
+            if (size.Height > maxHeight) maxHeight = size.Height;
+        }
+        return Math.Clamp(maxHeight + 8f, 28f, 48f);
     }
 }

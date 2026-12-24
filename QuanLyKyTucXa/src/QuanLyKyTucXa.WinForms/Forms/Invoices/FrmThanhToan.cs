@@ -3,6 +3,7 @@ using QuanLyKyTucXa.Infrastructure.Data.Context;
 using QuanLyKyTucXa.Infrastructure.ExternalServices;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
+using QuanLyKyTucXa.WinForms.Helpers;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Invoices;
 
@@ -14,7 +15,7 @@ public sealed class FrmThanhToan : Form
     private readonly VietQrService _vietQr = new();
 
     private readonly Label _lblInvoiceInfo = new() { AutoSize = true };
-    private readonly Label _lblTotals = new() { AutoSize = true, Font = new Font("Segoe UI", 9.5F, FontStyle.Bold) };
+    private readonly Label _lblTotals = new() { AutoSize = true, Font = StandardPageStyle.CreateHeaderFont() };
     private readonly NumericUpDown _amount = new()
     {
         Minimum = 0,
@@ -33,8 +34,8 @@ public sealed class FrmThanhToan : Form
     private readonly TextBox _accountNo = new() { MaxLength = 40 };
     private readonly TextBox _accountName = new() { MaxLength = 100 };
     private readonly TextBox _transferContent = new() { ReadOnly = true };
-    private readonly Label _qrAmount = new() { AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
-    private readonly Button _generateQr = new() { Text = "Tạo mã VietQR", AutoSize = true };
+    private readonly Label _qrAmount = new() { AutoSize = true, Font = StandardPageStyle.CreateHeaderFont() };
+    private readonly Button _generateQr = new() { Text = "Tạo mã VietQR" };
     private readonly PictureBox _qrBox = new()
     {
         Dock = DockStyle.Fill,
@@ -47,7 +48,7 @@ public sealed class FrmThanhToan : Form
         Dock = DockStyle.Bottom,
         Height = 36,
         TextAlign = ContentAlignment.MiddleCenter,
-        ForeColor = Color.FromArgb(75, 90, 110)
+        ForeColor = StandardPageStyle.MutedColor
     };
 
     private readonly DataGridView _historyGrid = new()
@@ -80,10 +81,11 @@ public sealed class FrmThanhToan : Form
         _maHoaDon = maHoaDon;
 
         Text = $"Thu tiền hóa đơn {maHoaDon}";
-        Width = 1220;
-        Height = 700;
-        MinimumSize = new Size(1060, 620);
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        ClientSize = new Size(1240, 740);
+        MinimumSize = new Size(1060, 640);
         KeyPreview = true;
         _errors.BlinkStyle = ErrorBlinkStyle.NeverBlink;
 
@@ -117,10 +119,12 @@ public sealed class FrmThanhToan : Form
 
     private void BuildUi()
     {
+        var dpi = DeviceDpi;
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(12),
+            Padding = new Padding(StandardPageStyle.Px(14, dpi)),
+            BackColor = StandardPageStyle.PageBack,
             ColumnCount = 2,
             RowCount = 1
         };
@@ -131,18 +135,19 @@ public sealed class FrmThanhToan : Form
         var left = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            BackColor = StandardPageStyle.PageBack,
             ColumnCount = 1,
             RowCount = 3,
-            Margin = new Padding(0, 0, 10, 0)
+            Margin = new Padding(0, 0, StandardPageStyle.Px(10, dpi), 0)
         };
-        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 134));
-        left.RowStyles.Add(new RowStyle(SizeType.Absolute, 225));
-        left.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, StandardPageStyle.Px(140, dpi)));
+        left.RowStyles.Add(new RowStyle(SizeType.Absolute, StandardPageStyle.Px(250, dpi)));
+        left.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
-        var infoGroup = new GroupBox { Text = "Thông tin hóa đơn", Dock = DockStyle.Fill, Padding = new Padding(10, 6, 10, 6) };
-        var infoLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 2 };
-        infoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 68));
-        infoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 32));
+        var infoGroup = new GroupBox { Text = "Thông tin hóa đơn", Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ForeColor = StandardPageStyle.TitleColor, Padding = new Padding(10, 6, 10, 6) };
+        var infoLayout = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ColumnCount = 1, RowCount = 2 };
+        infoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 66));
+        infoLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 34));
         _lblInvoiceInfo.AutoSize = false;
         _lblInvoiceInfo.Dock = DockStyle.Fill;
         _lblTotals.AutoSize = false;
@@ -151,11 +156,11 @@ public sealed class FrmThanhToan : Form
         infoLayout.Controls.Add(_lblTotals, 0, 1);
         infoGroup.Controls.Add(infoLayout);
 
-        var payGroup = new GroupBox { Text = "Ghi nhận thanh toán", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 10, 8) };
-        var payLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 5 };
-        payLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 125));
+        var payGroup = new GroupBox { Text = "Ghi nhận thanh toán", Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ForeColor = StandardPageStyle.TitleColor, Padding = new Padding(10, 8, 10, 8) };
+        var payLayout = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ColumnCount = 2, RowCount = 5 };
+        payLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(140, dpi)));
         payLayout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 4; i++) payLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        for (var i = 0; i < 4; i++) payLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, StandardPageStyle.Px(38, dpi)));
         payLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
 
         AddRow(payLayout, "Số tiền thu (đ)", _amount, 0);
@@ -163,40 +168,43 @@ public sealed class FrmThanhToan : Form
         AddRow(payLayout, "Mã giao dịch", _txCode, 2);
         AddRow(payLayout, "Ghi chú", _note, 3);
 
-        var payButtons = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(0, 6, 0, 0)
-        };
-        payButtons.Controls.AddRange([_close, _confirm]);
+        var payButtons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(payButtons, dpi);
+        StandardDialogStyle.StylePrimaryButton(_confirm, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_close, dpi);
+        StandardDialogStyle.AddActionButtons(payButtons, dpi, _close, _confirm);
         payLayout.Controls.Add(payButtons, 1, 4);
         payGroup.Controls.Add(payLayout);
 
-        var historyGroup = new GroupBox { Text = "Lịch sử thanh toán", Dock = DockStyle.Fill, Padding = new Padding(8) };
+        var historyGroup = new GroupBox { Text = "Lịch sử thanh toán", Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ForeColor = StandardPageStyle.TitleColor, Padding = new Padding(8) };
+        StandardDialogStyle.StyleDialogGrid(_historyGrid, dpi);
         historyGroup.Controls.Add(_historyGrid);
 
         left.Controls.Add(infoGroup, 0, 0);
         left.Controls.Add(payGroup, 0, 1);
         left.Controls.Add(historyGroup, 0, 2);
 
-        var qrGroup = new GroupBox { Text = "Mã chuyển khoản VietQR", Dock = DockStyle.Fill, Padding = new Padding(10, 8, 10, 8) };
-        var qrLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 3 };
-        qrLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 195));
-        qrLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        qrLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 40));
+        var qrGroup = new GroupBox { Text = "Mã chuyển khoản VietQR", Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ForeColor = StandardPageStyle.TitleColor, Padding = new Padding(10, 8, 10, 8) };
+        var qrLayout = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ColumnCount = 1, RowCount = 3 };
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, StandardPageStyle.Px(225, dpi)));
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        qrLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, StandardPageStyle.Px(38, dpi)));
 
-        var qrForm = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 6 };
-        qrForm.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
+        var qrForm = new TableLayoutPanel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack, ColumnCount = 2, RowCount = 6 };
+        qrForm.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(125, dpi)));
         qrForm.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 6; i++) qrForm.RowStyles.Add(new RowStyle(SizeType.Absolute, 31));
+        for (var i = 0; i < 5; i++) qrForm.RowStyles.Add(new RowStyle(SizeType.Absolute, StandardPageStyle.Px(34, dpi)));
+        qrForm.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         AddRow(qrForm, "Ngân hàng", _bankId, 0);
         AddRow(qrForm, "Số tài khoản", _accountNo, 1);
         AddRow(qrForm, "Chủ tài khoản", _accountName, 2);
         AddRow(qrForm, "Nội dung CK", _transferContent, 3);
         AddRow(qrForm, "Số tiền QR", _qrAmount, 4);
 
-        var qrActionRow = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
+        var qrActionRow = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(qrActionRow, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_generateQr, dpi);
+        _generateQr.Margin = Padding.Empty;
         qrActionRow.Controls.Add(_generateQr);
         qrForm.Controls.Add(qrActionRow, 1, 5);
 

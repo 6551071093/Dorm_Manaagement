@@ -517,11 +517,11 @@ internal sealed class UtilityReadingDialog : Form
     private readonly NumericUpDown _electricEnd = CreateMeterInput();
     private readonly NumericUpDown _waterStart = CreateMeterInput();
     private readonly NumericUpDown _waterEnd = CreateMeterInput();
-    private readonly Label _hint = new() { AutoSize = true, ForeColor = Color.FromArgb(70, 90, 120) };
-    private readonly Label _electricPreview = new() { AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
-    private readonly Label _waterPreview = new() { AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
-    private readonly Button _save = new() { Text = "Lưu", AutoSize = true };
-    private readonly Button _cancel = new() { Text = "Hủy", DialogResult = DialogResult.Cancel, AutoSize = true };
+    private readonly Label _hint = new() { AutoSize = true, ForeColor = StandardPageStyle.MutedColor };
+    private readonly Label _electricPreview = new() { AutoSize = true, Font = StandardPageStyle.CreateHeaderFont() };
+    private readonly Label _waterPreview = new() { AutoSize = true, Font = StandardPageStyle.CreateHeaderFont() };
+    private readonly Button _save = new() { Text = "Lưu" };
+    private readonly Button _cancel = new() { Text = "Hủy", DialogResult = DialogResult.Cancel };
     private readonly ErrorProvider _errors = new();
 
     private int _lookupVersion;
@@ -541,28 +541,40 @@ internal sealed class UtilityReadingDialog : Form
         _isNew = model.MaChiSo is null;
 
         Text = _isNew ? "Ghi chỉ số điện nước" : $"Sửa chỉ số phòng {model.MaPhong}";
-        Width = 520;
-        Height = 470;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        ClientSize = new Size(560, 560);
         KeyPreview = true;
         _errors.BlinkStyle = ErrorBlinkStyle.NeverBlink;
 
         foreach (var r in rooms) _room.Items.Add(r.MaPhong);
 
-        var layout = new TableLayoutPanel
+        var dpi = DeviceDpi;
+        var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14),
-            ColumnCount = 2,
-            RowCount = 12
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
+            ColumnCount = 1,
+            RowCount = 2
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 11; i++) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 32));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = StandardPageStyle.PageBack, Margin = Padding.Empty };
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = 11
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(155, dpi)));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        for (var i = 0; i < 11; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         AddRow(layout, "Phòng", _room, 0);
         AddRow(layout, "Tháng", _month, 1);
@@ -576,15 +588,16 @@ internal sealed class UtilityReadingDialog : Form
         AddRow(layout, "Chỉ số nước cuối", _waterEnd, 9);
         AddRow(layout, "Tạm tính nước", _waterPreview, 10);
 
-        var buttons = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(0, 6, 0, 0)
-        };
-        buttons.Controls.AddRange([_cancel, _save]);
-        layout.Controls.Add(buttons, 1, 11);
-        Controls.Add(layout);
+        scroll.Controls.Add(layout);
+
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(buttons, dpi);
+        StandardDialogStyle.StylePrimaryButton(_save, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_cancel, dpi);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, _cancel, _save);
+        root.Controls.Add(scroll, 0, 0);
+        root.Controls.Add(buttons, 0, 1);
+        Controls.Add(root);
 
         if (_room.Items.Contains(model.MaPhong)) _room.SelectedItem = model.MaPhong;
         else if (_room.Items.Count > 0) _room.SelectedIndex = 0;

@@ -65,14 +65,34 @@ internal static class Program
                 .Build();
 
             var connectionString = configuration.GetConnectionString("KtxDb");
-            if (string.IsNullOrWhiteSpace(connectionString))
+            var canConnect = false;
+            string? connectionError = "Thiếu cấu hình chuỗi kết nối 'KtxDb' trong appsettings.json.";
+
+            if (!string.IsNullOrWhiteSpace(connectionString))
             {
-                throw new InvalidOperationException("Thiếu cấu hình chuỗi kết nối 'KtxDb' trong appsettings.json.");
+                (canConnect, connectionError) = DbConnectionConfigDialog
+                    .TryConnectAsync(connectionString, timeoutSeconds: 5)
+                    .GetAwaiter()
+                    .GetResult();
+            }
+
+            if (!canConnect)
+            {
+                Log.Warning("Không kết nối được SQL Server lúc khởi động: {Error}", connectionError);
+                using var dbDialog = new DbConnectionConfigDialog(connectionString, connectionError);
+                if (dbDialog.ShowDialog() != DialogResult.OK || string.IsNullOrWhiteSpace(dbDialog.ConnectionString))
+                {
+                    Log.Information("Người dùng hủy cấu hình kết nối database. Thoát ứng dụng.");
+                    return;
+                }
+
+                connectionString = dbDialog.ConnectionString;
+                Log.Information("Đã cập nhật cấu hình kết nối SQL Server qua hộp thoại khởi động.");
             }
 
             // 4. Xây dựng DI Container
             var services = new ServiceCollection();
-            ConfigureServices(services, configuration, connectionString);
+            ConfigureServices(services, configuration, connectionString!);
             using var serviceProvider = services.BuildServiceProvider();
 
             // 5. Vòng lặp Đăng nhập -> FrmMain -> Đăng xuất

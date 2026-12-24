@@ -352,26 +352,37 @@ internal sealed class PriceEditDialog : Form
     {
         Value = model;
         Text = model.MaBangGia is null ? "Thêm biểu phí dịch vụ" : "Sửa biểu phí dịch vụ";
-        Width = 460;
-        Height = 310;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        ClientSize = new Size(490, 350);
         KeyPreview = true;
         _errors.BlinkStyle = ErrorBlinkStyle.NeverBlink;
 
-        var layout = new TableLayoutPanel
+        var dpi = DeviceDpi;
+        var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14),
-            ColumnCount = 2,
-            RowCount = 6
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
+            ColumnCount = 1,
+            RowCount = 2
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 5; i++) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = 5
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(130, dpi)));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        for (var i = 0; i < 5; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         AddRow(layout, "Tên dịch vụ", _name, 0);
         AddRow(layout, "Đơn vị tính", _unit, 1);
@@ -379,15 +390,14 @@ internal sealed class PriceEditDialog : Form
         AddRow(layout, "Ngày áp dụng", _effectiveDate, 3);
         AddRow(layout, "Trạng thái", _active, 4);
 
-        var buttons = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(0, 8, 0, 0)
-        };
-        buttons.Controls.AddRange([_cancel, _save]);
-        layout.Controls.Add(buttons, 1, 5);
-        Controls.Add(layout);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(buttons, dpi);
+        StandardDialogStyle.StylePrimaryButton(_save, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_cancel, dpi);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, _cancel, _save);
+        root.Controls.Add(layout, 0, 0);
+        root.Controls.Add(buttons, 0, 1);
+        Controls.Add(root);
 
         _name.Text = model.TenDichVu;
         _unit.Text = model.DonViTinh;

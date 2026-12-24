@@ -583,12 +583,13 @@ public sealed class FrmBaoCao : Form
 
         try
         {
-            var (headers, rows) = ExtractGridData();
+            var (headers, rows, columnWeights) = ExtractGridData();
             using var doc = new GridReportPrintDocument(
                 $"BÁO CÁO: {_cboReportType.Text.ToUpperInvariant()}",
                 $"Ngày in: {DateTime.Now:dd/MM/yyyy HH:mm}   •   {_lblSummary.Text}",
                 headers,
-                rows);
+                rows,
+                columnWeights);
 
             using var preview = new PrintPreviewDialog
             {
@@ -629,7 +630,7 @@ public sealed class FrmBaoCao : Form
         };
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
 
-        var (headers, rows) = ExtractGridData();
+        var (headers, rows, _) = ExtractGridData();
         _exporting = true;
         _btnXuatExcel.Enabled = false;
         _progressExport.Value = 0;
@@ -659,7 +660,7 @@ public sealed class FrmBaoCao : Form
         }
     }
 
-    private (string[] Headers, List<string[]> Rows) ExtractGridData()
+    private (string[] Headers, List<string[]> Rows, float[] ColumnWeights) ExtractGridData()
     {
         var columns = _dgvBaoCao.Columns.Cast<DataGridViewColumn>()
             .Where(c => c.Visible)
@@ -667,12 +668,13 @@ public sealed class FrmBaoCao : Form
             .ToArray();
 
         var headers = columns.Select(c => c.HeaderText).ToArray();
+        var columnWeights = columns.Select(c => Math.Max(20f, c.FillWeight)).ToArray();
         var rows = new List<string[]>(_dgvBaoCao.Rows.Count);
         foreach (DataGridViewRow row in _dgvBaoCao.Rows)
         {
             if (row.IsNewRow) continue;
             rows.Add(columns.Select(c => Convert.ToString(row.Cells[c.Index].FormattedValue) ?? "").ToArray());
         }
-        return (headers, rows);
+        return (headers, rows, columnWeights);
     }
 }
