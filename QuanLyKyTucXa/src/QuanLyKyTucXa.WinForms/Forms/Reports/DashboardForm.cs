@@ -25,8 +25,9 @@ public sealed class DashboardForm : Form
 
     private readonly ComboBox _cboYear = new() { DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly Button _btnLamMoi = new() { Name = "btnLamMoi", Text = "Làm mới" };
-    private readonly Button _btnMoBaoCao = new() { Text = "Mở Báo cáo & In ấn", Tag = "primary" };
+    private readonly Button _btnMoBaoCao = new() { Text = "Mở Báo cáo && In ấn", Tag = "primary" };
     private readonly Button _btnDong = new() { Text = "Đóng" };
+    private readonly ToolTip _kpiToolTip = new();
 
     private readonly Label _lblKpiStudents = new();
     private readonly Label _lblKpiOccupancy = new();
@@ -69,6 +70,12 @@ public sealed class DashboardForm : Form
 
     public Task RefreshViewAsync() => LoadAnalyticsAsync();
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing) _kpiToolTip.Dispose();
+        base.Dispose(disposing);
+    }
+
     protected override void OnLoad(EventArgs e)
     {
         ApplyLayoutScale();
@@ -91,7 +98,7 @@ public sealed class DashboardForm : Form
         };
         _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
-        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 84F));
+        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 104F));
         _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         // 1. Header
@@ -183,19 +190,19 @@ public sealed class DashboardForm : Form
         {
             _root.Padding = Space(20, 12, 20, 14);
             _root.RowStyles[0].Height = Px(52);
-            _root.RowStyles[1].Height = Px(86);
+            _root.RowStyles[1].Height = Px(104);
 
             _lblYear.Margin = Space(0, 12, 6, 0);
             _cboYear.Width = Px(90);
             _cboYear.Margin = Space(0, 8, 10, 0);
 
-            _btnLamMoi.Size = new Size(Px(88), Px(32));
-            _btnMoBaoCao.Size = new Size(Px(158), Px(32));
-            _btnDong.Size = new Size(Px(82), Px(32));
+            StandardPageStyle.StyleSecondaryButton(_btnLamMoi, DeviceDpi);
+            StandardPageStyle.StylePrimaryButton(_btnMoBaoCao, DeviceDpi);
+            StandardPageStyle.StyleSecondaryButton(_btnDong, DeviceDpi);
             _btnLamMoi.Margin = _btnMoBaoCao.Margin = Space(0, 6, 8, 0);
             _btnDong.Margin = Space(0, 6, 0, 0);
 
-            _kpiRow.Margin = Space(0, 6, 0, 12);
+            _kpiRow.Margin = Space(0, 6, 0, 10);
         }
         finally
         {
@@ -215,23 +222,38 @@ public sealed class DashboardForm : Form
         card.Paint += (_, e) => DrawSoftBorder(e.Graphics, card.ClientRectangle);
 
         var bar = new Panel { Dock = DockStyle.Left, Width = 4, BackColor = accent };
-        var content = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Padding = new Padding(10, 0, 0, 0) };
+        var content = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            ColumnCount = 1,
+            RowCount = 2,
+            BackColor = Color.White,
+            Padding = new Padding(10, 0, 0, 0),
+            Margin = Padding.Empty
+        };
+        content.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        content.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        content.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+
         var lblTitle = new Label
         {
             Text = title,
-            Dock = DockStyle.Top,
-            Height = 20,
+            AutoSize = true,
             ForeColor = Color.FromArgb(91, 107, 133),
-            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold)
+            Font = new Font("Segoe UI", 8.5F, FontStyle.Bold),
+            Margin = Padding.Empty,
+            Padding = new Padding(0, 0, 0, 4)
         };
         valueLabel.Text = "—";
         valueLabel.Dock = DockStyle.Fill;
         valueLabel.ForeColor = accent;
         valueLabel.Font = new Font("Segoe UI", 13F, FontStyle.Bold);
         valueLabel.TextAlign = ContentAlignment.MiddleLeft;
+        valueLabel.AutoEllipsis = true;
+        valueLabel.Margin = Padding.Empty;
 
-        content.Controls.Add(valueLabel);
-        content.Controls.Add(lblTitle);
+        content.Controls.Add(lblTitle, 0, 0);
+        content.Controls.Add(valueLabel, 0, 1);
         card.Controls.Add(content);
         card.Controls.Add(bar);
         return card;
@@ -310,6 +332,11 @@ public sealed class DashboardForm : Form
 
             var incidentCost = _data.IncidentCosts.Sum(x => x.TongChiPhi);
             _lblKpiIncidents.Text = $"{s.SuCoChuaXuLy:N0} (chi phí năm: {incidentCost:N0} đ)";
+
+            _kpiToolTip.SetToolTip(_lblKpiStudents, _lblKpiStudents.Text);
+            _kpiToolTip.SetToolTip(_lblKpiOccupancy, _lblKpiOccupancy.Text);
+            _kpiToolTip.SetToolTip(_lblKpiRevenue, _lblKpiRevenue.Text);
+            _kpiToolTip.SetToolTip(_lblKpiIncidents, _lblKpiIncidents.Text);
 
             var annualRevenue = _data.MonthlyRevenue.Sum(x => x.TongDoanhThu);
             var totalTransactions = _data.MonthlyRevenue.Sum(x => x.SoGiaoDich);

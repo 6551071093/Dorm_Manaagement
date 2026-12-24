@@ -352,29 +352,68 @@ internal sealed class RoomAssetsDialog : Form
         _session = session;
         _roomId = roomId;
         Text = $"Tài sản phòng {_roomId}";
-        Width = 950;
-        Height = 560;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        ClientSize = new Size(980, 580);
+        MinimumSize = new Size(820, 500);
+        var dpi = DeviceDpi;
         _condition.Items.AddRange(["Tốt", "Hư hỏng", "Bảo trì"]);
         _condition.SelectedIndex = 0;
+        StandardDialogStyle.StyleDialogGrid(_grid, dpi);
+        _grid.AutoGenerateColumns = true;
         _grid.DataBindingComplete += (_, _) => SetHeaders();
         _grid.SelectionChanged += (_, _) => SelectCurrent();
 
-        var fields = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8) };
-        fields.Controls.AddRange([new Label { Text = "Tên", AutoSize = true, Padding = new Padding(0, 7, 0, 0) }, _name,
-            new Label { Text = "Số lượng", AutoSize = true, Padding = new Padding(0, 7, 0, 0) }, _quantity, _condition, _note]);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8) };
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(16, dpi)),
+            ColumnCount = 1,
+            RowCount = 3
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var fields = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(0, 0, 0, StandardPageStyle.Px(8, dpi))
+        };
+        fields.Controls.AddRange([
+            new Label { Text = "Tên", AutoSize = true, Margin = new Padding(0, 6, 6, 4) }, _name,
+            new Label { Text = "Số lượng", AutoSize = true, Margin = new Padding(8, 6, 6, 4) }, _quantity,
+            _condition, _note
+        ]);
+
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(actions, dpi);
         var add = Button("Thêm mới", ResetFields);
         var save = Button("Lưu", async () => await SaveAsync());
         var delete = Button("Xóa", async () => await DeleteAsync());
         var refresh = Button("Làm mới", async () => await ReloadAsync());
         var close = Button("Đóng", Close);
+        StandardDialogStyle.StyleSecondaryButton(add, dpi);
+        StandardDialogStyle.StylePrimaryButton(save, dpi);
+        StandardDialogStyle.StyleDangerButton(delete, dpi);
+        StandardDialogStyle.StyleSecondaryButton(refresh, dpi);
+        StandardDialogStyle.StyleSecondaryButton(close, dpi);
         add.Visible = save.Visible = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
         delete.Visible = AuthPolicy.Can(_session, AppPermission.DeleteRooms);
-        actions.Controls.AddRange([add, save, delete, refresh, close]);
-        Controls.Add(_grid);
-        Controls.Add(fields);
-        Controls.Add(actions);
+        StandardDialogStyle.AddActionButtons(actions, dpi, close, refresh, delete, save, add);
+
+        root.Controls.Add(fields, 0, 0);
+        root.Controls.Add(_grid, 0, 1);
+        root.Controls.Add(actions, 0, 2);
+        Controls.Add(root);
+        CancelButton = close;
         Load += async (_, _) => await ReloadAsync();
     }
 

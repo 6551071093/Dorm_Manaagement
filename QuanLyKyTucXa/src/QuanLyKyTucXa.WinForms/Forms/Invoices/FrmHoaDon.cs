@@ -119,6 +119,8 @@ public sealed class FrmHoaDon : Form
     {
         StandardPageStyle.StyleGrid(_gridInvoices, DeviceDpi);
         StandardPageStyle.StyleGrid(_gridDetails, DeviceDpi);
+        _gridDetails.ColumnHeadersHeight = StandardPageStyle.Px(36, DeviceDpi);
+        _gridDetails.RowTemplate.Height = StandardPageStyle.Px(34, DeviceDpi);
 
         var filterFlow = new FlowLayoutPanel
         {
@@ -196,7 +198,26 @@ public sealed class FrmHoaDon : Form
         {
             Dock = DockStyle.Fill,
             Orientation = Orientation.Horizontal,
-            SplitterDistance = 360
+            SplitterWidth = 6,
+            BackColor = StandardPageStyle.GridColor
+        };
+        split.Panel1.BackColor = StandardPageStyle.PageBack;
+        split.Panel2.BackColor = StandardPageStyle.PageBack;
+
+        var splitInitialized = false;
+        split.SizeChanged += (_, _) =>
+        {
+            if (splitInitialized) return;
+            var minTop = StandardPageStyle.Px(160, DeviceDpi);
+            var minBottom = StandardPageStyle.Px(180, DeviceDpi);
+            if (split.Height < minTop + minBottom + split.SplitterWidth) return;
+
+            split.Panel1MinSize = minTop;
+            split.Panel2MinSize = minBottom;
+            var desiredTop = (int)Math.Round(split.Height * 0.55);
+            var maxTop = split.Height - minBottom - split.SplitterWidth;
+            split.SplitterDistance = Math.Clamp(desiredTop, minTop, maxTop);
+            splitInitialized = true;
         };
         split.Panel1.Controls.Add(_gridInvoices);
 
@@ -770,12 +791,9 @@ internal sealed class GenerateInvoiceDialog : Form
         bool bulkMode)
     {
         Text = bulkMode ? "Lập hóa đơn hàng loạt toàn KTX" : "Lập hóa đơn cho phòng";
-        Width = 460;
-        Height = bulkMode ? 260 : 300;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        ClientSize = new Size(500, bulkMode ? 290 : 340);
 
         foreach (var r in rooms) _room.Items.Add(r.MaPhong);
         if (!string.IsNullOrEmpty(defaultRoom) && _room.Items.Contains(defaultRoom))
@@ -787,20 +805,35 @@ internal sealed class GenerateInvoiceDialog : Form
         _year.Value = Math.Clamp(defaultYear, 2020, 2100);
         _dueDate.Value = DateTime.Today.AddDays(10);
 
-        var layout = new TableLayoutPanel
+        var dpi = DeviceDpi;
+        var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14),
-            ColumnCount = 2,
-            RowCount = bulkMode ? 5 : 6
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
+            ColumnCount = 1,
+            RowCount = 2
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 130));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = bulkMode ? 4 : 5
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(140, dpi)));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
         var rowIndex = 0;
         if (!bulkMode)
         {
-            layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+            layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
             AddRow(layout, "Phòng", _room, rowIndex++);
         }
         else
@@ -808,25 +841,28 @@ internal sealed class GenerateInvoiceDialog : Form
             _room.Enabled = false;
         }
 
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         AddRow(layout, "Tháng", _month, rowIndex++);
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         AddRow(layout, "Năm", _year, rowIndex++);
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         AddRow(layout, "Hạn thanh toán", _dueDate, rowIndex++);
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        _recalculate.Margin = new Padding(0, 6, 0, 4);
         layout.Controls.Add(_recalculate, 0, rowIndex);
         layout.SetColumnSpan(_recalculate, 2);
-        rowIndex++;
 
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        var ok = new Button { Text = bulkMode ? "Bắt đầu lập" : "Lập hóa đơn", DialogResult = DialogResult.OK, AutoSize = true };
-        var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
-        buttons.Controls.AddRange([cancel, ok]);
-        layout.Controls.Add(buttons, 1, rowIndex);
+        var ok = new Button { Text = bulkMode ? "Bắt đầu lập" : "Lập hóa đơn", DialogResult = DialogResult.OK };
+        var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel };
+        StandardDialogStyle.StylePrimaryButton(ok, dpi);
+        StandardDialogStyle.StyleSecondaryButton(cancel, dpi);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(buttons, dpi);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, cancel, ok);
+        root.Controls.Add(layout, 0, 0);
+        root.Controls.Add(buttons, 0, 1);
 
-        Controls.Add(layout);
+        Controls.Add(root);
         AcceptButton = ok;
         CancelButton = cancel;
     }
@@ -844,7 +880,7 @@ internal sealed class ExtraChargeDialog : Form
     private readonly ComboBox _service = new() { DropDownStyle = ComboBoxStyle.DropDownList, FormattingEnabled = true };
     private readonly NumericUpDown _quantity = new() { Minimum = 1, Maximum = 10000, DecimalPlaces = 2, Value = 1 };
     private readonly TextBox _note = new() { MaxLength = 200 };
-    private readonly Label _preview = new() { AutoSize = true, Font = new Font("Segoe UI", 9F, FontStyle.Bold) };
+    private readonly Label _preview = new() { AutoSize = true, Font = StandardPageStyle.CreateHeaderFont() };
     private readonly ErrorProvider _errors = new();
 
     public PriceRow? SelectedPrice => _service.SelectedItem as PriceRow;
@@ -854,12 +890,9 @@ internal sealed class ExtraChargeDialog : Form
     public ExtraChargeDialog(string invoiceId, List<PriceRow> options)
     {
         Text = $"Thêm phụ phí - {invoiceId}";
-        Width = 480;
-        Height = 275;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        ClientSize = new Size(520, 320);
         _errors.BlinkStyle = ErrorBlinkStyle.NeverBlink;
 
         _service.Format += (_, e) =>
@@ -870,29 +903,47 @@ internal sealed class ExtraChargeDialog : Form
         foreach (var item in options) _service.Items.Add(item);
         if (_service.Items.Count > 0) _service.SelectedIndex = 0;
 
-        var layout = new TableLayoutPanel
+        var dpi = DeviceDpi;
+        var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14),
-            ColumnCount = 2,
-            RowCount = 5
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
+            ColumnCount = 1,
+            RowCount = 2
         };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 115));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var i = 0; i < 4; i++) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 34));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = 4
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(125, dpi)));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        for (var i = 0; i < 4; i++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         AddRow(layout, "Dịch vụ", _service, 0);
         AddRow(layout, "Số lượng", _quantity, 1);
         AddRow(layout, "Thành tiền", _preview, 2);
         AddRow(layout, "Ghi chú", _note, 3);
 
-        var ok = new Button { Text = "Thêm vào hóa đơn", AutoSize = true };
-        var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 8, 0, 0) };
-        buttons.Controls.AddRange([cancel, ok]);
-        layout.Controls.Add(buttons, 1, 4);
-        Controls.Add(layout);
+        var ok = new Button { Text = "Thêm vào hóa đơn" };
+        var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel };
+        StandardDialogStyle.StylePrimaryButton(ok, dpi);
+        StandardDialogStyle.StyleSecondaryButton(cancel, dpi);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(buttons, dpi);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, cancel, ok);
+        root.Controls.Add(layout, 0, 0);
+        root.Controls.Add(buttons, 0, 1);
+        Controls.Add(root);
 
         _service.SelectedIndexChanged += (_, _) => UpdatePreview();
         _quantity.ValueChanged += (_, _) => UpdatePreview();
@@ -943,32 +994,40 @@ internal sealed class CancelInvoiceDialog : Form
     public CancelInvoiceDialog(string invoiceId)
     {
         Text = $"Hủy hóa đơn {invoiceId}";
-        Width = 440;
-        Height = 220;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        ClientSize = new Size(480, 260);
         _errors.BlinkStyle = ErrorBlinkStyle.NeverBlink;
 
+        var dpi = DeviceDpi;
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(14),
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
             ColumnCount = 1,
             RowCount = 3
         };
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 26));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 42));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        layout.Controls.Add(new Label { Text = "Nhập lý do hủy hóa đơn (bắt buộc):", Dock = DockStyle.Fill }, 0, 0);
+        layout.Controls.Add(new Label
+        {
+            Text = "Nhập lý do hủy hóa đơn (bắt buộc):",
+            AutoSize = true,
+            Margin = new Padding(0, 0, 0, StandardPageStyle.Px(6, dpi))
+        }, 0, 0);
         layout.Controls.Add(_reason, 0, 1);
 
-        var ok = new Button { Text = "Xác nhận hủy", AutoSize = true };
-        var cancel = new Button { Text = "Quay lại", DialogResult = DialogResult.Cancel, AutoSize = true };
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft, Padding = new Padding(0, 6, 0, 0) };
-        buttons.Controls.AddRange([cancel, ok]);
+        var ok = new Button { Text = "Xác nhận hủy" };
+        var cancel = new Button { Text = "Quay lại", DialogResult = DialogResult.Cancel };
+        StandardDialogStyle.StyleDangerButton(ok, dpi);
+        StandardDialogStyle.StyleSecondaryButton(cancel, dpi);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(buttons, dpi);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, cancel, ok);
         layout.Controls.Add(buttons, 0, 2);
 
         Controls.Add(layout);

@@ -357,17 +357,16 @@ internal static class ContractDialogLayout
 {
     public static void ConfigurePicker(Form dialog, int width, string caption, Control input, string action)
     {
-        dialog.StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(dialog);
         dialog.FormBorderStyle = FormBorderStyle.FixedDialog;
-        dialog.MinimizeBox = dialog.MaximizeBox = false;
         dialog.AutoSize = true;
         dialog.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-        dialog.BackColor = UITheme.FormBack;
 
         int gap = dialog.LogicalToDeviceUnits(UITheme.Gap);
         var layout = new TableLayoutPanel
         {
             Dock = DockStyle.Fill, AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
             ColumnCount = 1, RowCount = 3, Padding = new Padding(2 * gap, 2 * gap, 2 * gap, gap)
         };
         layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, dialog.LogicalToDeviceUnits(width)));
@@ -387,17 +386,12 @@ internal static class ContractDialogLayout
     public static void AddActions(Form dialog, TableLayoutPanel layout, Button confirm)
     {
         var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel, CausesValidation = false };
-        UITheme.StylePrimaryButton(confirm);
-        UITheme.StyleSecondaryButton(cancel);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        int gap = dialog.LogicalToDeviceUnits(UITheme.Gap);
-        foreach (var button in new[] { cancel, confirm })
-        {
-            button.AutoSize = true;
-            button.AutoSizeMode = AutoSizeMode.GrowAndShrink;
-            button.Padding = new Padding(gap, 0, gap, 0);
-            actions.Controls.Add(button);
-        }
+        var dpi = dialog.DeviceDpi;
+        StandardDialogStyle.StylePrimaryButton(confirm, dpi);
+        StandardDialogStyle.StyleSecondaryButton(cancel, dpi);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(actions, dpi);
+        StandardDialogStyle.AddActionButtons(actions, dpi, cancel, confirm);
 
         layout.Controls.Add(actions, 0, layout.RowCount - 1);
         dialog.Controls.Add(layout);
@@ -462,17 +456,22 @@ internal sealed class HandoverDialog:Form
     public HandoverDialog(HandoverChecklist checklist, string title, Func<HandoverDialog, Task>? onConfirm = null)
     {
         _onConfirm = onConfirm;
-        Text=title;Width=1050;Height=650;StartPosition=FormStartPosition.CenterParent;
-        MinimumSize = LogicalToDeviceUnits(new Size(580, 430));
+        Text = title;
+        StandardDialogStyle.ApplyDialogBase(this);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        ClientSize = new Size(1060, 680);
+        MinimumSize = LogicalToDeviceUnits(new Size(640, 460));
         _method.Items.AddRange(["Tiền mặt","Chuyển khoản VietQR","Chuyển khoản ngân hàng"]);_method.SelectedIndex=0;
         _baselineNotice.Text=checklist.HasSavedBaseline
             ? $"Biên bản nhận phòng gốc: {checklist.BaselineDate:dd/MM/yyyy}. Kiểm tra số lượng và tình trạng thực tế từng món."
             : "Hợp đồng cũ chưa có biên bản nhận phòng. Số liệu danh mục hiện tại được nạp làm mốc; hãy đối chiếu hồ sơ giấy trước khi xác nhận.";
-        _baselineNotice.ForeColor=checklist.HasSavedBaseline?Color.DarkGreen:Color.DarkOrange;
+        _baselineNotice.ForeColor = checklist.HasSavedBaseline ? StandardPageStyle.BadgeSuccessFore : StandardPageStyle.BadgeWarningFore;
+        StandardDialogStyle.StyleDialogGrid(_assets, DeviceDpi, editable: true);
         BuildAssetGrid(checklist.Items,checklist.HasSavedBaseline);
         var prompt=new Label{Text=$"Đối chiếu tài sản phòng {checklist.RoomId}, giường {checklist.BedId}. Số tiền bồi thường nhập theo từng tài sản.",Dock=DockStyle.Fill,TextAlign=ContentAlignment.MiddleLeft};
         var add = Button("Thêm tài sản", AddAssetRow);
-        UITheme.StyleSecondaryButton(add);
+        StandardDialogStyle.StyleSecondaryButton(add, DeviceDpi);
         var inspection = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(4) };
         inspection.Controls.AddRange([_inspected, add]);
         var noteRow = new FlowLayoutPanel { Dock = DockStyle.Fill, AutoSize = true, Padding = new Padding(4) };
@@ -630,9 +629,47 @@ internal sealed class HandoverHistoryDialog:Form
 {
     public HandoverHistoryDialog(string history)
     {
-        Text="Lịch sử hợp đồng và biên bản";Width=850;Height=620;StartPosition=FormStartPosition.CenterParent;
-        var content=new TextBox{Multiline=true,ReadOnly=true,ScrollBars=ScrollBars.Vertical,Dock=DockStyle.Fill,WordWrap=true,Font=new Font("Segoe UI",10),Text=history};
-        var close=new Button{Text="Đóng",DialogResult=DialogResult.OK,AutoSize=true};var bar=new FlowLayoutPanel{Dock=DockStyle.Bottom,Height=42,FlowDirection=FlowDirection.RightToLeft,Padding=new Padding(6)};bar.Controls.Add(close);
-        Controls.Add(content);Controls.Add(bar);AcceptButton=close;
+        Text = "Lịch sử hợp đồng và biên bản";
+        StandardDialogStyle.ApplyDialogBase(this);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        ClientSize = new Size(860, 620);
+        MinimumSize = new Size(640, 420);
+        var dpi = DeviceDpi;
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(16, dpi)),
+            ColumnCount = 1,
+            RowCount = 2
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var content = new TextBox
+        {
+            Multiline = true,
+            ReadOnly = true,
+            ScrollBars = ScrollBars.Vertical,
+            Dock = DockStyle.Fill,
+            WordWrap = true,
+            BackColor = Color.White,
+            ForeColor = StandardPageStyle.TitleColor,
+            Font = StandardPageStyle.CreateBodyFont(),
+            Text = history
+        };
+        var close = new Button { Text = "Đóng", DialogResult = DialogResult.OK };
+        StandardDialogStyle.StyleSecondaryButton(close, dpi);
+        var bar = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(bar, dpi);
+        close.Margin = Padding.Empty;
+        bar.Controls.Add(close);
+        root.Controls.Add(content, 0, 0);
+        root.Controls.Add(bar, 0, 1);
+        Controls.Add(root);
+        AcceptButton = close;
+        CancelButton = close;
     }
 }

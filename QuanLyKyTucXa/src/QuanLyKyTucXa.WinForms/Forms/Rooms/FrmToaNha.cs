@@ -257,19 +257,36 @@ internal sealed class TowerEditDialog : Form
                 GhiChu = tower.GhiChu
             };
         Text = tower is null ? "Thêm tòa" : "Sửa tòa";
-        Width = 460;
-        Height = 350;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        MaximizeBox = false;
-        MinimizeBox = false;
-        Font = StandardPageStyle.CreateBodyFont();
+        ClientSize = new Size(490, 390);
 
-        var layout = new TableLayoutPanel { Dock = DockStyle.Fill, Padding = new Padding(14), ColumnCount = 2, RowCount = 7 };
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 120));
-        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
-        for (var row = 0; row < 6; row++) layout.RowStyles.Add(new RowStyle(SizeType.Absolute, 36));
-        layout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
+        var dpi = DeviceDpi;
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 1,
+            RowCount = 2
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var scroll = new Panel { Dock = DockStyle.Fill, AutoScroll = true, BackColor = StandardPageStyle.PageBack, Margin = Padding.Empty };
+        var layout = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = 6
+        };
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(125, dpi)));
+        layout.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        for (var row = 0; row < 6; row++) layout.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
         _type.Items.AddRange(["Nam", "Nữ", "Hỗn hợp"]);
         _status.Items.AddRange(["Hoạt động", "Bảo trì", "Dừng hoạt động"]);
@@ -288,14 +305,18 @@ internal sealed class TowerEditDialog : Form
         _status.SelectedItem = Value.TrangThai;
         _note.Text = Value.GhiChu;
 
+        scroll.Controls.Add(layout);
+
         var save = new Button { Text = "Lưu" };
         var cancel = new Button { Text = "Hủy", DialogResult = DialogResult.Cancel };
-        StandardPageStyle.StylePrimaryButton(save, DeviceDpi);
-        StandardPageStyle.StyleSecondaryButton(cancel, DeviceDpi);
-        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill, FlowDirection = FlowDirection.RightToLeft };
-        buttons.Controls.AddRange([cancel, save]);
-        layout.Controls.Add(buttons, 1, 6);
-        Controls.Add(layout);
+        StandardDialogStyle.StylePrimaryButton(save, dpi);
+        StandardDialogStyle.StyleSecondaryButton(cancel, dpi);
+        var buttons = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(buttons, dpi);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, cancel, save);
+        root.Controls.Add(scroll, 0, 0);
+        root.Controls.Add(buttons, 0, 1);
+        Controls.Add(root);
         AcceptButton = save;
         CancelButton = cancel;
 

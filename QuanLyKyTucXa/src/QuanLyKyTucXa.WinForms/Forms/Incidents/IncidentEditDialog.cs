@@ -1,6 +1,6 @@
-using QuanLyKyTucXa.Helpers;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
+using QuanLyKyTucXa.WinForms.Helpers;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Incidents;
 
@@ -40,43 +40,61 @@ public sealed class IncidentEditDialog : Form
         _existing = existing;
 
         Text = existing is null ? "Tiếp nhận sự cố mới" : $"Xử lý sự cố #{existing.MaSuCo}";
-        Width = 600;
-        Height = existing is null ? 440 : 540;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        AutoScaleDimensions = new SizeF(96F, 96F);
-        AutoScaleMode = AutoScaleMode.Dpi;
-        MaximizeBox = false;
-        MinimizeBox = false;
+        ClientSize = new Size(620, existing is null ? 470 : 600);
 
         _errorProvider.ContainerControl = this;
 
         BuildLayout(session);
-        UITheme.Apply(this);
         Load += IncidentEditDialog_Load;
     }
 
     private void BuildLayout(AuthSession? session)
     {
+        var dpi = DeviceDpi;
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
-            Padding = new Padding(16),
-            ColumnCount = 2,
-            RowCount = _existing is null ? 7 : 10
+            Padding = new Padding(StandardPageStyle.Px(18, dpi)),
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 1,
+            RowCount = 2
         };
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, 145));
-        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100));
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var scroll = new Panel
+        {
+            Dock = DockStyle.Fill,
+            AutoScroll = true,
+            BackColor = StandardPageStyle.PageBack,
+            Margin = Padding.Empty
+        };
+
+        var fields = new TableLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = _existing is null ? 5 : 9
+        };
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, StandardPageStyle.Px(150, dpi)));
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
 
         _cboUuTien.Items.AddRange(SuCoService.PriorityOptions);
         _cboUuTien.SelectedItem = _existing?.MucDoUuTien ?? "Bình thường";
+        _txtMoTa.MinimumSize = new Size(0, StandardPageStyle.Px(96, dpi));
 
         var row = 0;
-        AddRow(root, row++, "Phòng *", _cboPhong, 36);
-        AddRow(root, row++, "Sinh viên báo", _cboSinhVien, 36);
-        AddRow(root, row++, "Tiêu đề *", _txtTieuDe, 36);
-        AddRow(root, row++, "Mô tả chi tiết *", _txtMoTa, 102);
-        AddRow(root, row++, "Mức ưu tiên *", _cboUuTien, 36);
+        AddRow(fields, row++, "Phòng *", _cboPhong);
+        AddRow(fields, row++, "Sinh viên báo", _cboSinhVien);
+        AddRow(fields, row++, "Tiêu đề *", _txtTieuDe);
+        AddRow(fields, row++, "Mô tả chi tiết *", _txtMoTa);
+        AddRow(fields, row++, "Mức ưu tiên *", _cboUuTien);
 
         if (_existing is not null)
         {
@@ -92,40 +110,38 @@ public sealed class IncidentEditDialog : Form
             _dtpNgayXuLy.Value = _existing.NgayXuLy ?? DateTime.Now;
             _dtpNgayXuLy.Enabled = _cboTrangThai.Text is not "Mới tiếp nhận";
 
-            AddRow(root, row++, "Trạng thái *", _cboTrangThai, 36);
-            AddRow(root, row++, "Người xử lý", _txtNguoiXuLy, 36);
-            AddRow(root, row++, "Chi phí sửa (đ)", _numChiPhi, 36);
-            AddRow(root, row++, "Ngày xử lý", _dtpNgayXuLy, 36);
+            AddRow(fields, row++, "Trạng thái *", _cboTrangThai);
+            AddRow(fields, row++, "Người xử lý", _txtNguoiXuLy);
+            AddRow(fields, row++, "Chi phí sửa (đ)", _numChiPhi);
+            AddRow(fields, row++, "Ngày xử lý", _dtpNgayXuLy);
         }
 
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            FlowDirection = FlowDirection.RightToLeft,
-            Padding = new Padding(0, 8, 0, 0)
-        };
-        _btnLuu.Size = new Size(100, 34);
-        _btnHuy.Size = new Size(90, 34);
-        _btnLuu.Click += Save_Click;
-        actions.Controls.AddRange([_btnHuy, _btnLuu]);
+        scroll.Controls.Add(fields);
 
-        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
-        root.Controls.Add(actions, 1, row);
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(actions, dpi);
+        StandardDialogStyle.StylePrimaryButton(_btnLuu, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_btnHuy, dpi);
+        _btnLuu.Click += Save_Click;
+        StandardDialogStyle.AddActionButtons(actions, dpi, _btnHuy, _btnLuu);
+
+        root.Controls.Add(scroll, 0, 0);
+        root.Controls.Add(actions, 0, 1);
 
         Controls.Add(root);
         AcceptButton = _btnLuu;
         CancelButton = _btnHuy;
     }
 
-    private static void AddRow(TableLayoutPanel panel, int row, string caption, Control control, int height)
+    private static void AddRow(TableLayoutPanel panel, int row, string caption, Control control)
     {
-        panel.RowStyles.Add(new RowStyle(SizeType.Absolute, height));
+        panel.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         var label = new Label
         {
             Text = caption,
             AutoSize = true,
             Anchor = AnchorStyles.Left,
-            Margin = new Padding(0, 6, 8, 0)
+            Margin = new Padding(0, 6, 8, 6)
         };
         control.Dock = DockStyle.Fill;
         control.Margin = new Padding(0, 4, 0, 4);
