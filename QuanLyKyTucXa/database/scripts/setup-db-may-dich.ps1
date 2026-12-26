@@ -1,0 +1,66 @@
+param(
+    [string]$ServerInstance = ".",
+    [ValidateSet("Sample", "Latest")]
+    [string]$DataMode = "Sample",
+    [string]$SqlUser = "",
+    [string]$SqlPassword = ""
+)
+
+$ErrorActionPreference = "Stop"
+
+# Kiem tra sqlcmd
+if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
+    Write-Host "[LOI] Khong tim thay lenh 'sqlcmd'." -ForegroundColor Red
+    Write-Host "Hay cai SQL Server Command Line Utilities (sqlcmd), hoac mo SSMS va chay lan luot:"
+    Write-Host "  1. 01_CreateDatabase_Tables.sql"
+    Write-Host "  2. 02_CreateIndexes_Triggers.sql"
+    Write-Host "  3. 03_StoredProcedures_Views.sql"
+    Write-Host "  4. 04_InsertSampleData.sql (hoac ../snapshots/LatestData.sql tren DB QuanLyKTXDB)"
+    exit 1
+}
+
+$scriptDir = Split-Path -Parent $MyInvocation.MyCommand.Path
+$snapshotPath = Join-Path (Split-Path -Parent $scriptDir) "snapshots\LatestData.sql"
+
+$authArgs = @("-S", $ServerInstance, "-C", "-f", "65001", "-b")
+if ([string]::IsNullOrWhiteSpace($SqlUser)) {
+    $authArgs += "-E"
+} else {
+    $authArgs += @("-U", $SqlUser, "-P", $SqlPassword)
+}
+
+function Invoke-SqlFile([string]$FilePath, [string]$DatabaseName = "") {
+    if (-not (Test-Path $FilePath)) {
+        throw "Khong tim thay file SQL: $FilePath"
+    }
+    $cmdArgs = @($authArgs)
+    if (-not [string]::IsNullOrWhiteSpace($DatabaseName)) {
+        $cmdArgs += @("-d", $DatabaseName)
+    }
+    $cmdArgs += @("-i", $FilePath)
+
+    Write-Host "-> Dang chay: $(Split-Path -Leaf $FilePath)..." -ForegroundColor Cyan
+    & sqlcmd @cmdArgs
+    if ($LASTEXITCODE -ne 0) {
+        throw "Loi khi chay file: $FilePath (ExitCode: $LASTEXITCODE)"
+    }
+}
+
+Write-Host "=== KHOI TAO DATABASE QuanLyKTXDB ===" -ForegroundColor Green
+Write-Host "Server : $ServerInstance"
+Write-Host "Data   : $DataMode"
+Write-Host ""
+
+Invoke-SqlFile (Join-Path $scriptDir "01_CreateDatabase_Tables.sql")
+Invoke-SqlFile (Join-Path $scriptDir "02_CreateIndexes_Triggers.sql")
+Invoke-SqlFile (Join-Path $scriptDir "03_StoredProcedures_Views.sql")
+
+if ($DataMode -eq "Sample") {
+    Invoke-SqlFile (Join-Path $scriptDir "04_InsertSampleData.sql")
+} else {
+    Invoke-SqlFile $snapshotPath "QuanLyKTXDB"
+}
+
+Write-Host ""
+Write-Host "[HOAN TAT] Da nap xong database QuanLyKTXDB tren $ServerInstance!" -ForegroundColor Green
+Write-Host "Tai khoan demo: admin / Admin@123 | nhanvien01 / NhanVien@123 | sv2026001 / SinhVien@123"

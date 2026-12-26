@@ -36,6 +36,7 @@ public partial class FrmCaNhan
         }
         foreach (var grid in new[] { gridRooms, gridBills, gridIncidents })
         {
+            QuanLyKyTucXa.WinForms.Helpers.StandardPageStyle.EnableDoubleBuffering(grid);
             grid.EnableHeadersVisualStyles = false;
             grid.BackgroundColor = Color.White;
             grid.BorderStyle = BorderStyle.None;
@@ -102,10 +103,11 @@ public partial class FrmCaNhan
     {
         if (sender is not DataGridView grid || e.RowIndex < 0 || grid.Columns[e.ColumnIndex].DataPropertyName != "TrangThai") return;
         var status = Convert.ToString(e.Value) ?? "";
-        var done = status is "Hiệu lực" or "Đã thanh toán" or "Đã xử lý" or "Đã thu";
-        var warning = status is "Chưa thanh toán" or "Chưa thu" or "Đang xử lý" or "Mới" or "Mới tiếp nhận" or "Đang mở" or "Thanh toán một phần";
-        e.CellStyle.BackColor = done ? Color.FromArgb(232,246,234) : warning ? Color.FromArgb(255,244,224) : Color.FromArgb(237,240,245);
-        e.CellStyle.ForeColor = done ? Color.FromArgb(53,104,63) : warning ? Color.FromArgb(170,104,25) : Color.FromArgb(100,112,128);
+        var done = status is "Hiệu lực" or "Đã thanh toán" or "Đã xử lý" or "Đã giải quyết" or "Đã thu" or "Đã duyệt";
+        var danger = status is "Quá hạn" or "Từ chối" or "Hủy" or "Đã hủy";
+        var warning = status is "Chưa thanh toán" or "Chưa thu" or "Đang xử lý" or "Mới" or "Mới tiếp nhận" or "Đang mở" or "Thanh toán một phần" or "Chờ duyệt";
+        e.CellStyle.BackColor = done ? Color.FromArgb(232,246,234) : danger ? Color.FromArgb(253,236,236) : warning ? Color.FromArgb(255,244,224) : Color.FromArgb(237,240,245);
+        e.CellStyle.ForeColor = done ? Color.FromArgb(53,104,63) : danger ? Color.FromArgb(163,51,60) : warning ? Color.FromArgb(170,104,25) : Color.FromArgb(100,112,128);
         e.CellStyle.SelectionBackColor = e.CellStyle.BackColor;
         e.CellStyle.SelectionForeColor = e.CellStyle.ForeColor;
     }

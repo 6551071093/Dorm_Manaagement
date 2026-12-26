@@ -28,8 +28,18 @@ public sealed partial class AuthService
     private sealed record OtpRow(byte[] Hash,byte[] Salt,DateTime Expires,int Attempts,DateTime Sent,DateTime Window,int Sends,bool Ready,string Email,byte[] Credential,int Stage);
     private static byte[] CodeHash(string code,byte[] salt) => SHA256.HashData(Encoding.UTF8.GetBytes(Convert.ToHexString(salt)+":"+code));
     private static byte[] CredentialFingerprint(string hash)=>SHA256.HashData(Encoding.UTF8.GetBytes(hash));
+    private static async Task EnsureOtpTableAsync(AppDbContext db)
+    {
+        await using var check = db.Database.GetDbConnection().CreateCommand();
+        if (db.Database.CurrentTransaction is { } tx)
+            check.Transaction = tx.GetDbTransaction();
+        check.CommandText = "SELECT CASE WHEN OBJECT_ID(N'dbo.TaiKhoanOtp', N'U') IS NOT NULL THEN 1 ELSE 0 END";
+        if (Convert.ToInt32(await check.ExecuteScalarAsync()) != 1)
+            throw new InvalidOperationException("Database chưa có bảng dbo.TaiKhoanOtp. Hãy chạy script database/scripts/01_CreateDatabase_Tables.sql trên QuanLyKTXDB.");
+    }
     private static async Task<OtpRow?> ReadOtpAsync(AppDbContext db,int id)
     {
+        await EnsureOtpTableAsync(db);
         await using var command=db.Database.GetDbConnection().CreateCommand();
         command.Transaction=db.Database.CurrentTransaction!.GetDbTransaction();
         command.CommandText="SELECT CodeHash,Salt,ExpiresAt,Attempts,SentAt,WindowStartedAt,SendCount,Ready,Email,Credential,Stage FROM dbo.TaiKhoanOtp WITH(UPDLOCK,HOLDLOCK) WHERE MaNguoiDung=@id";

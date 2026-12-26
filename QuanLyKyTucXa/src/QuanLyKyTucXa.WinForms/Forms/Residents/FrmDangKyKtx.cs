@@ -176,6 +176,7 @@ public sealed partial class FrmDangKyKtx : Form
             var room = cboPhong.SelectedItem as RoomChoice;
             var id = await _service.SubmitAsync(student.MaSv, room?.MaPhong,
                 int.Parse(cboHocKy.SelectedItem!.ToString()!), txtNamHoc.Text, txtGhiChu.Text);
+            lblMessage.ForeColor = Color.FromArgb(46, 125, 50);
             lblMessage.Text = $"Đã lưu đơn #{id} — Chờ duyệt";
             txtGhiChu.Clear();
             MessageBox.Show(this, $"Đơn #{id} đang chờ xét duyệt.", "Gửi đơn thành công", MessageBoxButtons.OK, MessageBoxIcon.Information);
@@ -192,6 +193,7 @@ public sealed partial class FrmDangKyKtx : Form
     private void ShowFailure(Exception ex, string fallback)
     {
         if (IsDisposed || Disposing) return;
+        lblMessage.ForeColor = Color.Firebrick;
         lblMessage.Text = "Thao tác chưa hoàn tất.";
         MessageBox.Show(this, ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : fallback,
             "Đăng ký KTX", MessageBoxButtons.OK, MessageBoxIcon.Warning);

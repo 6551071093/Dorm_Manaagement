@@ -81,6 +81,7 @@ public sealed partial class FrmTraCuuDangKy : Form
     public FrmTraCuuDangKy()
     {
         InitializeComponent();
+        QuanLyKyTucXa.WinForms.Helpers.StandardPageStyle.EnableDoubleBuffering(dgvDon);
         cboStatus.Items.AddRange(new object[] { "Tất cả trạng thái", "Chờ duyệt", "Đã duyệt", "Từ chối", "Đã hủy" });
         cboStatus.SelectedIndex = 0;
         btnSearch.Click += async (_, _) => await RefreshViewAsync();

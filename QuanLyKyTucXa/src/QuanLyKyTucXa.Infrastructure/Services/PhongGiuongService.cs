@@ -88,6 +88,8 @@ public sealed class PhongGiuongService(Func<AppDbContext> createDb, AuthSession?
         entity.SoChoToiDa = value.SoChoToiDa;
         entity.GiaPhong = value.GiaPhong;
         entity.GhiChu = value.GhiChu?.Trim();
+        if (value.TrangThai == "Đang sửa chữa" && (entity.SoNguoiHienTai > 0 || occupied > 0))
+            throw new InvalidOperationException("Không thể chuyển phòng đang có sinh viên ở sang trạng thái 'Đang sửa chữa'.");
         entity.TrangThai = value.TrangThai == "Đang sửa chữa" ? "Đang sửa chữa"
             : entity.SoNguoiHienTai >= entity.SoChoToiDa ? "Đã đầy" : "Còn chỗ";
         await db.SaveChangesAsync();

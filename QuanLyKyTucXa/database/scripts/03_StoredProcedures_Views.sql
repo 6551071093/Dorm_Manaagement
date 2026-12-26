@@ -133,7 +133,8 @@ LEFT JOIN (
     SELECT MaHoaDon, SUM(SoTien) AS DaThanhToan
     FROM dbo.ThanhToan
     GROUP BY MaHoaDon
-) tt ON hd.MaHoaDon = tt.MaHoaDon;
+) tt ON hd.MaHoaDon = tt.MaHoaDon
+WHERE hd.TrangThai <> N'Hủy';
 GO
 
 -- ============================================================================
@@ -218,12 +219,16 @@ BEGIN
         sv.Email,
         p.MaPhong,
         p.TenPhong,
+        p.MaToa,
         tn.TenToa,
         hd.Thang,
         hd.Nam,
         hd.TongTien,
         ISNULL(tt.DaThanhToan, 0) AS DaThanhToan,
-        (hd.TongTien - ISNULL(tt.DaThanhToan, 0)) AS ConNo,
+        CASE
+            WHEN hd.TongTien > ISNULL(tt.DaThanhToan, 0) THEN (hd.TongTien - ISNULL(tt.DaThanhToan, 0))
+            ELSE 0
+        END AS ConNo,
         hd.HanThanhToan,
         hd.TrangThai
     FROM dbo.HoaDon hd
@@ -311,7 +316,8 @@ BEGIN
 
         -- 5. Duyệt từng sinh viên để tạo Hóa đơn cá nhân
         DECLARE @CurMaHopDong NVARCHAR(30), @CurMaSV NVARCHAR(20), @CurTienPhong DECIMAL(18,2);
-        DECLARE @CurMaHoaDon NVARCHAR(30);
+        DECLARE @CurMaHoaDon NVARCHAR(30), @ExistingId NVARCHAR(30), @ExistingStatus NVARCHAR(30);
+        DECLARE @CreatedCount INT = 0;
 
         DECLARE cur CURSOR LOCAL FAST_FORWARD FOR
         SELECT MaHopDong, MaSV, TienPhongThang FROM @HopDongList;
@@ -321,13 +327,29 @@ BEGIN
 
         WHILE @@FETCH_STATUS = 0
         BEGIN
-            SET @CurMaHoaDon = N'HD-' + CAST(@Nam AS NVARCHAR(4)) + RIGHT(N'00' + CAST(@Thang AS NVARCHAR(2)), 2) + N'-' + @CurMaSV;
+            SET @CurMaHoaDon = LEFT(N'HD-' + CAST(@Nam AS NVARCHAR(4)) + RIGHT(N'00' + CAST(@Thang AS NVARCHAR(2)), 2) + N'-' + @CurMaSV, 30);
 
-            -- Xóa chi tiết cũ nếu đã tạo trước đó
-            IF EXISTS (SELECT 1 FROM dbo.HoaDon WHERE MaHoaDon = @CurMaHoaDon)
+            SELECT @ExistingId = MaHoaDon, @ExistingStatus = TrangThai
+            FROM dbo.HoaDon
+            WHERE (MaHopDong = @CurMaHopDong AND Thang = @Thang AND Nam = @Nam)
+               OR MaHoaDon = @CurMaHoaDon;
+
+            IF @ExistingId IS NOT NULL
             BEGIN
-                DELETE FROM dbo.ChiTietHoaDon WHERE MaHoaDon = @CurMaHoaDon;
-                DELETE FROM dbo.HoaDon WHERE MaHoaDon = @CurMaHoaDon;
+                -- Không xóa hóa đơn đã thanh toán hoặc đã có phát sinh ThanhToan.
+                IF @ExistingStatus = N'Đã thanh toán'
+                   OR EXISTS (SELECT 1 FROM dbo.ThanhToan WHERE MaHoaDon = @ExistingId)
+                BEGIN
+                    SET @ExistingId = NULL;
+                    SET @ExistingStatus = NULL;
+                    FETCH NEXT FROM cur INTO @CurMaHopDong, @CurMaSV, @CurTienPhong;
+                    CONTINUE;
+                END
+
+                DELETE FROM dbo.ChiTietHoaDon WHERE MaHoaDon = @ExistingId;
+                DELETE FROM dbo.HoaDon WHERE MaHoaDon = @ExistingId;
+                SET @ExistingId = NULL;
+                SET @ExistingStatus = NULL;
             END
 
             -- Tạo vỏ hóa đơn
@@ -339,16 +361,18 @@ BEGIN
             INSERT INTO dbo.ChiTietHoaDon (MaHoaDon, LoaiTien, SoLuong, DonGia, ThanhTien, GhiChu)
             VALUES (@CurMaHoaDon, N'Tiền phòng', 1, @CurTienPhong, @CurTienPhong, N'Tiền phòng theo hợp đồng');
 
-            -- Thêm chi tiết: Phần tiền điện chia sẻ
-            INSERT INTO dbo.ChiTietHoaDon (MaHoaDon, LoaiTien, SoLuong, DonGia, ThanhTien, GhiChu)
-            VALUES (@CurMaHoaDon, N'Tiền điện', CAST(@DienTieuThu AS DECIMAL(10,2)) / @SoNguoi, @DonGiaDien, @TienDienMoiNguoi, 
-                    N'Điện tiêu thụ phòng: ' + CAST(@DienTieuThu AS NVARCHAR(10)) + N' kWh chia ' + CAST(@SoNguoi AS NVARCHAR(5)) + N' người');
+            -- Chỉ chèn dòng điện/nước khi có tiêu thụ > 0 (đáp ứng CK_ChiTietHoaDon_SoLuong CHECK SoLuong > 0)
+            IF @DienTieuThu > 0
+                INSERT INTO dbo.ChiTietHoaDon (MaHoaDon, LoaiTien, SoLuong, DonGia, ThanhTien, GhiChu)
+                VALUES (@CurMaHoaDon, N'Tiền điện', CAST(@DienTieuThu AS DECIMAL(10,2)) / @SoNguoi, @DonGiaDien, @TienDienMoiNguoi, 
+                        N'Điện tiêu thụ phòng: ' + CAST(@DienTieuThu AS NVARCHAR(10)) + N' kWh chia ' + CAST(@SoNguoi AS NVARCHAR(5)) + N' người');
 
-            -- Thêm chi tiết: Phần tiền nước chia sẻ
-            INSERT INTO dbo.ChiTietHoaDon (MaHoaDon, LoaiTien, SoLuong, DonGia, ThanhTien, GhiChu)
-            VALUES (@CurMaHoaDon, N'Tiền nước', CAST(@NuocTieuThu AS DECIMAL(10,2)) / @SoNguoi, @DonGiaNuoc, @TienNuocMoiNguoi, 
-                    N'Nước tiêu thụ phòng: ' + CAST(@NuocTieuThu AS NVARCHAR(10)) + N' m3 chia ' + CAST(@SoNguoi AS NVARCHAR(5)) + N' người');
+            IF @NuocTieuThu > 0
+                INSERT INTO dbo.ChiTietHoaDon (MaHoaDon, LoaiTien, SoLuong, DonGia, ThanhTien, GhiChu)
+                VALUES (@CurMaHoaDon, N'Tiền nước', CAST(@NuocTieuThu AS DECIMAL(10,2)) / @SoNguoi, @DonGiaNuoc, @TienNuocMoiNguoi, 
+                        N'Nước tiêu thụ phòng: ' + CAST(@NuocTieuThu AS NVARCHAR(10)) + N' m3 chia ' + CAST(@SoNguoi AS NVARCHAR(5)) + N' người');
 
+            SET @CreatedCount = @CreatedCount + 1;
             FETCH NEXT FROM cur INTO @CurMaHopDong, @CurMaSV, @CurTienPhong;
         END
 
@@ -356,7 +380,7 @@ BEGIN
         DEALLOCATE cur;
 
         COMMIT TRANSACTION;
-        SELECT @SoNguoi AS SoHoaDonDaTao;
+        SELECT @CreatedCount AS SoHoaDonDaTao;
     END TRY
     BEGIN CATCH
         IF @@TRANCOUNT > 0 ROLLBACK TRANSACTION;

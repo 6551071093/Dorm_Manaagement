@@ -50,7 +50,7 @@ partial class FrmLogin
         flpLinks.Controls.Add(lnkRegister); flpLinks.Controls.Add(lblSeparator); flpLinks.Controls.Add(lnkForgot);
         footer.Controls.Add(lblFooter); footer.Controls.Add(flpLinks);
         tlpRoot.Dock = DockStyle.Fill; tlpRoot.BackColor = Color.White;
-        tlpFields.Location = new Point(52, 30); tlpFields.Size = new Size(606, 312);
+        tlpFields.Location = new Point(52, 22); tlpFields.Size = new Size(606, 320);
         tlpFields.Anchor = AnchorStyles.Top | AnchorStyles.Left | AnchorStyles.Right;
         lblUsername.Text = "Tên đăng nhập"; lblUsername.Font = new Font("Segoe UI", 10F, FontStyle.Bold);
         lblUsername.Location = new Point(2, 0); lblUsername.Size = new Size(600, 24);
@@ -80,7 +80,7 @@ partial class FrmLogin
         btnCancel.Name = "btnCancel"; btnCancel.Text = "Đóng"; btnCancel.Font = new Font("Segoe UI", 10.5F);
         btnCancel.Location = new Point(494, 0); btnCancel.Size = new Size(112, 49); btnCancel.TabIndex = 4; btnCancel.Click += Cancel_Click;
         flpActions.Controls.Add(btnSave); flpActions.Controls.Add(btnCancel);
-        lblMessage.Location = new Point(2, 280); lblMessage.Size = new Size(602, 30);
+        lblMessage.Location = new Point(2, 280); lblMessage.Size = new Size(602, 40);
         lblMessage.Font = new Font("Segoe UI", 9F); lblMessage.ForeColor = Color.Firebrick;
         tlpFields.Controls.Add(lblUsername); tlpFields.Controls.Add(usernameBox); tlpFields.Controls.Add(lblPassword); tlpFields.Controls.Add(passwordBox);
         tlpFields.Controls.Add(chkShowPassword); tlpFields.Controls.Add(flpActions); tlpFields.Controls.Add(lblMessage);

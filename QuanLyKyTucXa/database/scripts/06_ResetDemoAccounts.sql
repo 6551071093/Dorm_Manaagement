@@ -1,5 +1,5 @@
 -- TÙY CHỌN: ĐẶT LẠI TÀI KHOẢN DEMO. KHÔNG CHẠY MỖI LẦN KHỞI ĐỘNG.
--- Chạy 05_UpdateSchema_Catalog.sql trước. Không xóa dữ liệu nghiệp vụ.
+-- Chạy 01_CreateDatabase_Tables.sql trước. Không xóa dữ liệu nghiệp vụ.
 -- Phần A: admin / Admin@123. Phần B: nhanvien01 / NhanVien@123; sv2026001-003 / SinhVien@123.
 -- Chỉ chạy khi chấp nhận đặt lại mật khẩu và thu hồi OTP cũ của các tài khoản demo.
 
@@ -7,7 +7,7 @@
 -- DÙNG CHO DATABASE DEMO CỦA NHÓM.
 -- Chạy thủ công file này sẽ tạo/đặt lại admin / Admin@123, mở khóa Admin
 -- và thu hồi OTP cũ. Không xóa dữ liệu sinh viên/phòng/hợp đồng.
--- Chạy 05_UpdateSchema_Catalog.sql trước. Ứng dụng không tự chạy script này.
+-- Chạy 01_CreateDatabase_Tables.sql trước. Ứng dụng không tự chạy script này.
 USE [QuanLyKTXDB];
 GO
 SET XACT_ABORT ON;

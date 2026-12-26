@@ -1,6 +1,8 @@
 using System.Drawing;
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.Security;
 using QuanLyKyTucXa.Infrastructure.Services;
+using QuanLyKyTucXa.WinForms.Helpers;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Rooms;
 
@@ -11,11 +13,7 @@ public sealed class FrmGiuong : Form
     private readonly DataGridView _grid = new()
     {
         Dock = DockStyle.Fill,
-        ReadOnly = true,
-        AutoGenerateColumns = true,
-        AutoSizeColumnsMode = DataGridViewAutoSizeColumnsMode.Fill,
-        SelectionMode = DataGridViewSelectionMode.FullRowSelect,
-        MultiSelect = false
+        AutoGenerateColumns = true
     };
     private readonly FlowLayoutPanel _roomMap = new()
     {
@@ -24,15 +22,20 @@ public sealed class FrmGiuong : Form
         AutoScroll = true,
         WrapContents = true,
         Padding = new Padding(8),
-        BackColor = Color.FromArgb(246, 248, 251)
+        BackColor = Color.White
     };
     private readonly TextBox _search = new() { Width = 220, PlaceholderText = "Mã giường, phòng, tòa" };
-    private readonly ComboBox _status = new() { Width = 130, DropDownStyle = ComboBoxStyle.DropDownList };
-    private readonly Button _save = new() { Text = "Cập nhật trạng thái", AutoSize = true };
-    private readonly Button _add = new() { Text = "Thêm giường", AutoSize = true };
-    private readonly Button _delete = new() { Text = "Xóa giường", AutoSize = true };
-    private readonly Button _assets = new() { Text = "Tài sản phòng", AutoSize = true };
+    private readonly ComboBox _status = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Button _find = new() { Text = "Tìm" };
+    private readonly Button _save = new() { Text = "Cập nhật trạng thái" };
+    private readonly Button _add = new() { Text = "Thêm giường" };
+    private readonly Button _delete = new() { Text = "Xóa giường" };
+    private readonly Button _assets = new() { Text = "Tài sản phòng" };
+    private readonly Button _refresh = new() { Name = "btnLamMoi", Text = "Làm mới" };
+    private readonly Button _close = new() { Text = "Đóng" };
+    private readonly Label _lblCount = new() { AutoSize = true, Text = "0 giường" };
     private readonly ToolTip _bedToolTip = new();
+    private bool _busy;
 
     public event EventHandler? ReturnHomeRequested;
 
@@ -44,9 +47,10 @@ public sealed class FrmGiuong : Form
         _connectionString = connectionString;
         _session = session;
         Text = "Quản lý giường";
-        Width = 1100;
-        Height = 720;
+        Width = 1140;
+        Height = 760;
         StartPosition = FormStartPosition.CenterParent;
+        KeyPreview = true;
         _status.Items.AddRange(["Trống", "Hỏng", "Bảo trì"]);
         _status.SelectedIndex = 0;
         BuildUi();
@@ -55,48 +59,94 @@ public sealed class FrmGiuong : Form
 
     public Task RefreshViewAsync() => ReloadAsync();
 
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _bedToolTip.Dispose();
+        }
+        base.Dispose(disposing);
+    }
+
     private void BuildUi()
     {
-        var toolbar = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8) };
-        var find = Button("Tìm", async () => await ReloadAsync());
+        StandardPageStyle.StyleGrid(_grid, DeviceDpi);
+        _grid.SelectionChanged += (_, _) => UpdateEditor();
+        _grid.DataBindingComplete += (_, _) => SetGridHeaders();
+        _grid.CellFormatting += (_, e) => StandardPageStyle.ApplyStatusBadge(_grid, e, "Status");
+
+        var filterFlow = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            WrapContents = false,
+            AutoScroll = true,
+            Padding = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), 0, 0)
+        };
+        _search.Margin = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
         _search.KeyDown += async (_, e) =>
         {
             if (e.KeyCode != Keys.Enter) return;
             e.SuppressKeyPress = true;
             await ReloadAsync();
         };
+        _status.Margin = new Padding(StandardPageStyle.Px(12, DeviceDpi), StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        StandardPageStyle.StylePrimaryButton(_find, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_save, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_refresh, DeviceDpi);
+        _find.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        _save.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        _refresh.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), 0, 0);
+
+        _find.Click += async (_, _) => await ReloadAsync();
         _save.Click += async (_, _) => await SaveAsync();
         _save.Visible = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
+        _refresh.Click += async (_, _) => await ReloadAsync();
+
+        filterFlow.Controls.AddRange([_search, _find, _status, _save, _refresh]);
+
+        var legend = new Label
+        {
+            Dock = DockStyle.Top,
+            Height = 28,
+            Padding = new Padding(4, 5, 0, 0),
+            ForeColor = StandardPageStyle.MutedColor,
+            Text = "Sơ đồ giường  •  Xanh: trống     Đỏ: đang sử dụng     Cam: hỏng     Xám: bảo trì"
+        };
+
+        var body = new Panel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack };
+        body.Controls.Add(_grid);
+        body.Controls.Add(_roomMap);
+        body.Controls.Add(legend);
+
+        StandardPageStyle.StylePrimaryButton(_add, DeviceDpi);
+        StandardPageStyle.StyleDangerButton(_delete, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_assets, DeviceDpi);
+        StandardPageStyle.StyleSecondaryButton(_close, DeviceDpi);
+
         _add.Click += async (_, _) => await AddAsync();
         _add.Visible = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
         _delete.Click += async (_, _) => await DeleteAsync();
         _delete.Visible = AuthPolicy.Can(_session, AppPermission.DeleteRooms);
         _assets.Click += async (_, _) => await ManageAssetsAsync();
         _assets.Visible = AuthPolicy.Can(_session, AppPermission.ManageRooms);
-        _grid.SelectionChanged += (_, _) => UpdateEditor();
-        _grid.DataBindingComplete += (_, _) => SetGridHeaders();
-        var refresh = Button("Làm mới", async () => await ReloadAsync());
-        var close = Button("Đóng", () => ReturnHomeRequested?.Invoke(this, EventArgs.Empty));
-        toolbar.Controls.AddRange([_search, find, _status, _save, _add, _delete, _assets, refresh, close]);
+        _close.Click += (_, _) => ReturnHomeRequested?.Invoke(this, EventArgs.Empty);
 
-        var legend = new Label
+        StandardPageStyle.CreateFourRowShell(
+            this,
+            "Quản lý giường",
+            filterFlow,
+            body,
+            _lblCount,
+            [_close, _delete, _assets, _add]);
+
+        KeyDown += async (_, e) =>
         {
-            Dock = DockStyle.Top,
-            Height = 30,
-            Padding = new Padding(10, 7, 0, 0),
-            Text = "Sơ đồ giường  •  Xanh: trống     Đỏ: đang sử dụng     Cam: hỏng     Xám: bảo trì"
+            if (e.KeyCode == Keys.F5)
+            {
+                e.Handled = true;
+                await ReloadAsync();
+            }
         };
-        Controls.Add(_grid);
-        Controls.Add(_roomMap);
-        Controls.Add(legend);
-        Controls.Add(toolbar);
-    }
-
-    private static Button Button(string text, Action action)
-    {
-        var button = new Button { Text = text, AutoSize = true };
-        button.Click += (_, _) => action();
-        return button;
     }
 
     private void SetGridHeaders()
@@ -116,15 +166,23 @@ public sealed class FrmGiuong : Form
 
     private async Task ReloadAsync()
     {
+        if (_busy) return;
+        _busy = true;
         try
         {
             var beds = await Service.GetBedsAsync(_search.Text);
+            if (IsDisposed || Disposing) return;
             _grid.DataSource = beds;
+            _lblCount.Text = $"{beds.Count:N0} giường";
             RenderRoomMap(beds);
         }
         catch (Exception ex)
         {
-            MessageBox.Show(this, ex.Message, "Giường", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            if (!IsDisposed && !Disposing) ShowError(ex, "Không tải được danh sách giường.");
+        }
+        finally
+        {
+            _busy = false;
         }
     }
 
@@ -133,8 +191,12 @@ public sealed class FrmGiuong : Form
         _roomMap.SuspendLayout();
         try
         {
-            foreach (Control control in _roomMap.Controls) control.Dispose();
-            _roomMap.Controls.Clear();
+            while (_roomMap.Controls.Count > 0)
+            {
+                var control = _roomMap.Controls[0];
+                _roomMap.Controls.RemoveAt(0);
+                control.Dispose();
+            }
             foreach (var room in beds.GroupBy(x => new { x.RoomId, x.TowerName })
                          .OrderBy(x => x.Key.TowerName).ThenBy(x => x.Key.RoomId))
             {
@@ -255,7 +317,12 @@ public sealed class FrmGiuong : Form
         dialog.ShowDialog(this);
     }
 
-    private void ShowError(Exception ex) => MessageBox.Show(this, ex.Message, "Giường", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    private void ShowError(Exception ex, string fallback = "Không thực hiện được thao tác trên giường.")
+    {
+        if (ex is not (InvalidOperationException or UnauthorizedAccessException))
+            Log.Error(ex, "Lỗi thao tác giường");
+        MessageBox.Show(this, ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : fallback, "Giường", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+    }
 }
 
 internal sealed class RoomAssetsDialog : Form
@@ -285,29 +352,68 @@ internal sealed class RoomAssetsDialog : Form
         _session = session;
         _roomId = roomId;
         Text = $"Tài sản phòng {_roomId}";
-        Width = 950;
-        Height = 560;
-        StartPosition = FormStartPosition.CenterParent;
+        StandardDialogStyle.ApplyDialogBase(this);
+        FormBorderStyle = FormBorderStyle.Sizable;
+        MaximizeBox = true;
+        ClientSize = new Size(980, 580);
+        MinimumSize = new Size(820, 500);
+        var dpi = DeviceDpi;
         _condition.Items.AddRange(["Tốt", "Hư hỏng", "Bảo trì"]);
         _condition.SelectedIndex = 0;
+        StandardDialogStyle.StyleDialogGrid(_grid, dpi);
+        _grid.AutoGenerateColumns = true;
         _grid.DataBindingComplete += (_, _) => SetHeaders();
         _grid.SelectionChanged += (_, _) => SelectCurrent();
 
-        var fields = new FlowLayoutPanel { Dock = DockStyle.Top, Height = 48, Padding = new Padding(8) };
-        fields.Controls.AddRange([new Label { Text = "Tên", AutoSize = true, Padding = new Padding(0, 7, 0, 0) }, _name,
-            new Label { Text = "Số lượng", AutoSize = true, Padding = new Padding(0, 7, 0, 0) }, _quantity, _condition, _note]);
-        var actions = new FlowLayoutPanel { Dock = DockStyle.Bottom, Height = 46, Padding = new Padding(8) };
+        var root = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill,
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(StandardPageStyle.Px(16, dpi)),
+            ColumnCount = 1,
+            RowCount = 3
+        };
+        root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var fields = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = StandardPageStyle.PageBack,
+            Padding = new Padding(0, 0, 0, StandardPageStyle.Px(8, dpi))
+        };
+        fields.Controls.AddRange([
+            new Label { Text = "Tên", AutoSize = true, Margin = new Padding(0, 6, 6, 4) }, _name,
+            new Label { Text = "Số lượng", AutoSize = true, Margin = new Padding(8, 6, 6, 4) }, _quantity,
+            _condition, _note
+        ]);
+
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(actions, dpi);
         var add = Button("Thêm mới", ResetFields);
         var save = Button("Lưu", async () => await SaveAsync());
         var delete = Button("Xóa", async () => await DeleteAsync());
         var refresh = Button("Làm mới", async () => await ReloadAsync());
         var close = Button("Đóng", Close);
+        StandardDialogStyle.StyleSecondaryButton(add, dpi);
+        StandardDialogStyle.StylePrimaryButton(save, dpi);
+        StandardDialogStyle.StyleDangerButton(delete, dpi);
+        StandardDialogStyle.StyleSecondaryButton(refresh, dpi);
+        StandardDialogStyle.StyleSecondaryButton(close, dpi);
         add.Visible = save.Visible = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
         delete.Visible = AuthPolicy.Can(_session, AppPermission.DeleteRooms);
-        actions.Controls.AddRange([add, save, delete, refresh, close]);
-        Controls.Add(_grid);
-        Controls.Add(fields);
-        Controls.Add(actions);
+        StandardDialogStyle.AddActionButtons(actions, dpi, close, refresh, delete, save, add);
+
+        root.Controls.Add(fields, 0, 0);
+        root.Controls.Add(_grid, 0, 1);
+        root.Controls.Add(actions, 0, 2);
+        Controls.Add(root);
+        CancelButton = close;
         Load += async (_, _) => await ReloadAsync();
     }
 

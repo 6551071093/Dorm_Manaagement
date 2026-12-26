@@ -7,8 +7,12 @@ using System.Linq;
 using System.Windows.Forms;
 using Microsoft.EntityFrameworkCore;
 using QuanLyKyTucXa.Infrastructure.Data.Context;
+using QuanLyKyTucXa.WinForms.Forms.Incidents;
+using QuanLyKyTucXa.WinForms.Forms.Reports;
 using QuanLyKyTucXa.WinForms.Forms.Residents;
 using QuanLyKyTucXa.WinForms.Forms.Rooms;
+using QuanLyKyTucXa.WinForms.Forms.Invoices;
+using QuanLyKyTucXa.WinForms.Forms.Utilities;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Main;
 
@@ -52,10 +56,10 @@ public partial class FrmMain : Form
         btnNavRegistration.Click += (_, _) => ShowRegistration();
         btnNavLookup.Click += (_, _) => ShowLookup();
         btnNavApprovals.Click += (_, _) => ShowApprovals();
-        btnNavInvoices.Click += (_, _) => ShowComingSoon("Hóa đơn");
-        btnNavUtilities.Click += (_, _) => ShowComingSoon("Điện nước");
-        btnNavIncidents.Click += (_, _) => ShowComingSoon("Sự cố");
-        btnNavReports.Click += (_, _) => ShowComingSoon("Thống kê");
+        btnNavInvoices.Click += (_, _) => ShowInvoices();
+        btnNavUtilities.Click += (_, _) => ShowUtilities();
+        btnNavIncidents.Click += (_, _) => ShowIncidents();
+        btnNavReports.Click += (_, _) => ShowReports();
         btnOpenStudents.Click += (_, _) => ShowStudents();
         btnOpenRooms.Click += (_, _) => ShowRooms();
         btnOpenRegistration.Click += (_, _) => ShowRegistration();
@@ -222,9 +226,9 @@ public partial class FrmMain : Form
         var actions = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 2, BackColor = Color.White, Padding = new Padding(0, 2, 0, 0) };
         actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); actions.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 50)); actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50)); actions.RowStyles.Add(new RowStyle(SizeType.Percent, 50));
         actions.Controls.Add(MakeQuickAction("＋  Xếp phòng", () => ShowRooms()), 0, 0);
-        actions.Controls.Add(MakeQuickAction("ϟ  Nhập điện nước", () => ShowComingSoon("Điện nước")), 1, 0);
-        actions.Controls.Add(MakeQuickAction("▤  Lập hóa đơn", () => ShowComingSoon("Hóa đơn")), 0, 1);
-        actions.Controls.Add(MakeQuickAction("⇩  Xuất Excel", () => ShowComingSoon("Xuất Excel")), 1, 1);
+        actions.Controls.Add(MakeQuickAction("ϟ  Nhập điện nước", () => ShowUtilities()), 1, 0);
+        actions.Controls.Add(MakeQuickAction("▤  Lập hóa đơn", () => ShowInvoices()), 0, 1);
+        actions.Controls.Add(MakeQuickAction("⇩  Xuất Excel", () => Export_Click(this, EventArgs.Empty)), 1, 1);
         layout.Controls.Add(actions, 0, 1); card.Controls.Add(layout); return card;
     }
 
@@ -250,7 +254,11 @@ public partial class FrmMain : Form
         {
             var row = new Panel { Width = Math.Max(260, _incidentRows.ClientSize.Width - 25), Height = 48, BackColor = Color.White, Margin = new Padding(0, 0, 0, 2) };
             row.Paint += (_, e) => { using var pen = new Pen(Color.FromArgb(227, 234, 245)); e.Graphics.DrawLine(pen, 0, row.Height - 1, row.Width, row.Height - 1); };
-            var priority = incident.MucDoUuTien.Contains("cao", StringComparison.OrdinalIgnoreCase) ? Color.FromArgb(255, 240, 211) : Color.FromArgb(232, 241, 255);
+            var priority = incident.MucDoUuTien.Contains("Khẩn cấp", StringComparison.OrdinalIgnoreCase)
+                ? Color.FromArgb(253, 236, 236)
+                : incident.MucDoUuTien.Contains("Cao", StringComparison.OrdinalIgnoreCase)
+                    ? Color.FromArgb(255, 240, 211)
+                    : Color.FromArgb(232, 241, 255);
             row.Controls.Add(new Label { Text = "⌁", Location = new Point(1, 8), Size = new Size(34, 32), TextAlign = ContentAlignment.MiddleCenter, BackColor = priority, ForeColor = Color.FromArgb(31, 111, 235), Font = new Font("Segoe UI", 12, FontStyle.Bold) });
             row.Controls.Add(new Label { Text = incident.MaPhong, Location = new Point(44, 5), AutoSize = true, ForeColor = Color.FromArgb(14, 34, 64), Font = new Font("Segoe UI", 8.5F, FontStyle.Bold) });
             row.Controls.Add(new Label { Text = incident.TieuDe, Location = new Point(44, 23), AutoSize = true, ForeColor = Color.FromArgb(91, 107, 133), Font = new Font("Segoe UI", 7.5F) });
@@ -575,8 +583,76 @@ public partial class FrmMain : Form
     }
 
 
+
+    private void ShowInvoices()
+    {
+        if (_session?.IsStudent == true) { ShowPersonal("Hóa đơn"); return; }
+        if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmHoaDon(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Hóa đơn", "Quản lý hóa đơn và thu tiền");
+        SelectNav(btnNavInvoices);
+        SetStatus("Sẵn sàng - Hóa đơn");
+    }
+
+    private void ShowUtilities()
+    {
+        if (_session?.IsStudent == true) { ShowPersonal("Hóa đơn"); return; }
+        if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmChiSoDienNuoc(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Điện nước", "Chốt chỉ số điện nước phòng");
+        SelectNav(btnNavUtilities);
+        SetStatus("Sẵn sàng - Điện nước");
+    }
+
+    private void ShowIncidents()
+    {
+        if (_session?.IsStudent == true) { ShowPersonal("Sự cố"); return; }
+        if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmSuCo(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Sự cố", "Tiếp nhận và xử lý sự cố cơ sở vật chất");
+        SelectNav(btnNavIncidents);
+        SetStatus("Sẵn sàng - Quản lý sự cố");
+    }
+
+    private void ShowReports()
+    {
+        if (!RequireUi(AppPermission.ViewReports)) return;
+        var form = new DashboardForm(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        form.OpenReportsRequested += (_, _) => ShowReportDetails();
+        ShowChild(form, "Thống kê", "Biểu đồ tỷ lệ lấp đầy & doanh thu 12 tháng");
+        SelectNav(btnNavReports);
+        SetStatus("Sẵn sàng - Dashboard thống kê");
+    }
+
+    private void ShowReportDetails()
+    {
+        if (!RequireUi(AppPermission.ViewReports)) return;
+        var form = new FrmBaoCao(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        form.OpenDashboardRequested += (_, _) => ShowReports();
+        ShowChild(form, "Báo cáo & In ấn", "Báo cáo tổng hợp, xuất Excel và in hóa đơn");
+        SelectNav(btnNavReports);
+        SetStatus("Sẵn sàng - Báo cáo & In ấn");
+    }
+
+    private void ShowPrices()
+    {
+        if (!RequireUi(AppPermission.Staff)) return;
+        var form = new FrmBangGia(_connectionString, _session);
+        form.ReturnHomeRequested += (_, _) => CloseCurrentTab();
+        ShowChild(form, "Bảng giá", "Biểu phí dịch vụ ký túc xá");
+        SelectNav(btnNavUtilities);
+        SetStatus("Sẵn sàng - Bảng giá");
+    }
+
     private void ShowChild(Form child, string title, string subtitle)
     {
+        lblPageTitle.Text = title;
+        lblDate.Text = subtitle;
         var page = title == "Phòng" ? tabRooms : title == "Sinh viên" ? tabStudents
             : tabWorkspace.TabPages.Cast<TabPage>().FirstOrDefault(p => p.Text == title);
         page ??= new TabPage(title) { BackColor = Color.FromArgb(246, 246, 250) };

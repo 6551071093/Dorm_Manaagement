@@ -25,7 +25,7 @@ public partial class FrmMain
         }
         catch (Exception ex)
         {
-            var message = ex is UnauthorizedAccessException ? ex.Message : "Chưa lưu được bản bàn giao. Kiểm tra kết nối, quyền ghi file và cấu trúc database (script 05_UpdateSchema_Catalog.sql).";
+            var message = ex is UnauthorizedAccessException ? ex.Message : "Chưa lưu được bản bàn giao. Kiểm tra kết nối, quyền ghi file và cấu trúc database (script 01_CreateDatabase_Tables.sql).";
             MessageBox.Show(this, message, "Bàn giao dữ liệu", MessageBoxButtons.OK, MessageBoxIcon.Warning);
         }
         finally { _exportingHandoff = false; if (!IsDisposed) item.Enabled = true; }

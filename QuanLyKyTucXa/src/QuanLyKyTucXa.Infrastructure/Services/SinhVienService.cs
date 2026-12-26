@@ -76,7 +76,7 @@ public sealed class SinhVienService(Func<AppDbContext> createDb, AuthSession? se
         if (!Regex.IsMatch(value.SoDienThoai, @"^0[0-9]{9}$")) throw new InvalidOperationException("Số điện thoại phải có 10 chữ số, bắt đầu bằng 0.");
         if (value.NgaySinh < new DateOnly(1900, 1, 1)) throw new InvalidOperationException("Ngày sinh phải từ năm 1900.");
         if (value.NgaySinh >= DateOnly.FromDateTime(DateTime.Today)) throw new InvalidOperationException("Ngày sinh phải trước ngày hiện tại.");
-        value.Email = AccountValidation.Email(value.Email);
+        value.Email = string.IsNullOrWhiteSpace(value.Email) ? null : AccountValidation.Email(value.Email);
         if (value.GioiTinh is not ("Nam" or "Nữ")) throw new InvalidOperationException("Vui lòng chọn giới tính.");
         if (value.QueQuan?.Length > 200) throw new InvalidOperationException("Quê quán tối đa 200 ký tự.");
     }

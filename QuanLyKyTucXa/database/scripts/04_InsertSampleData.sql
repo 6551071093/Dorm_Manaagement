@@ -24,6 +24,9 @@ DELETE FROM dbo.HoaDon;
 DELETE FROM dbo.ChiSoDienNuoc;
 DELETE FROM dbo.BangGia;
 DELETE FROM dbo.SuCo;
+IF OBJECT_ID(N'dbo.ChiTietBienBanBanGiao', N'U') IS NOT NULL EXEC(N'DELETE FROM dbo.ChiTietBienBanBanGiao');
+IF OBJECT_ID(N'dbo.BienBanBanGiao', N'U') IS NOT NULL EXEC(N'DELETE FROM dbo.BienBanBanGiao');
+IF OBJECT_ID(N'dbo.TaiSanPhong', N'U') IS NOT NULL EXEC(N'DELETE FROM dbo.TaiSanPhong');
 DELETE FROM dbo.HopDong;
 DELETE FROM dbo.DangKyKtx;
 DELETE FROM dbo.Giuong;
@@ -259,4 +262,51 @@ SELECT COUNT(*) AS TongGiuong,
     CAST(100.0*SUM(CASE WHEN TrangThai=N'Đang sử dụng' THEN 1 ELSE 0 END)/
         NULLIF(COUNT(*),0) AS decimal(5,2)) AS TyLeLapDay
 FROM dbo.Giuong;
+GO
+
+-- ============================================================================
+-- DANH MỤC KHOA / NGÀNH / LỚP (UTC2 - MÔ PHỎNG)
+-- Nguồn tên khoa: https://utc2.edu.vn/gioi-thieu/cac-khoa-bo-mon
+-- Nguồn tên ngành: https://utc2.edu.vn/chuong-trinh-dao-tao
+-- Mã lớp K64-K67 bên dưới là MÔ PHỎNG, không phải mã lớp chính thức UTC2.
+-- ============================================================================
+SET XACT_ABORT ON;
+BEGIN TRY
+    BEGIN TRANSACTION;
+    INSERT dbo.DanhMucKhoa(MaKhoa,TenKhoa,Nguon)
+    SELECT v.MaKhoa,v.TenKhoa,N'https://utc2.edu.vn/gioi-thieu/cac-khoa-bo-mon'
+    FROM (VALUES(N'CT',N'Công trình'),(N'KTVT',N'Kinh tế - Vận tải'),(N'KTCN',N'Kỹ thuật Công nghệ'),(N'KHCB',N'Khoa học cơ bản')) v(MaKhoa,TenKhoa)
+    WHERE NOT EXISTS(SELECT 1 FROM dbo.DanhMucKhoa k WHERE k.MaKhoa=v.MaKhoa);
+    DECLARE @Nganh TABLE(Ma nvarchar(20),Ten nvarchar(150),Khoa nvarchar(20));
+    INSERT @Nganh(Ma,Ten,Khoa) VALUES
+    (N'KTXD',N'Kinh tế xây dựng',N'KTVT'),
+    (N'KTXDCT',N'Kỹ thuật xây dựng',N'CT'),
+    (N'XDGT',N'Kỹ thuật xây dựng công trình giao thông',N'CT'),
+    (N'KTRUC',N'Kiến trúc',N'CT'),
+    (N'QLXD',N'Quản lý xây dựng',N'CT'),
+    (N'KTVT',N'Khai thác vận tải',N'KTVT'),
+    (N'QTKD',N'Quản trị kinh doanh',N'KTVT'),
+    (N'KTOAN',N'Kế toán',N'KTVT'),
+    (N'TCNH',N'Tài chính - Ngân hàng',N'KTVT'),
+    (N'QTDL',N'Quản trị dịch vụ du lịch và lữ hành',N'KTVT'),
+    (N'LOG',N'Logistics và quản lý chuỗi cung ứng',N'KTVT'),
+    (N'CNTT',N'Công nghệ thông tin',N'KTCN'),
+    (N'DTVT',N'Kỹ thuật điện tử - viễn thông',N'KTCN'),
+    (N'CDT',N'Kỹ thuật cơ điện tử',N'KTCN'),
+    (N'CKDL',N'Kỹ thuật cơ khí động lực',N'KTCN'),
+    (N'OTO',N'Kỹ thuật ô tô',N'KTCN'),
+    (N'DIEN',N'Kỹ thuật điện',N'KTCN'),
+    (N'TDH',N'Kỹ thuật điều khiển và tự động hóa',N'KTCN');
+    INSERT dbo.DanhMucNganh(MaNganh,TenNganh,MaKhoa)
+    SELECT n.Ma,n.Ten,n.Khoa FROM @Nganh n WHERE NOT EXISTS(SELECT 1 FROM dbo.DanhMucNganh x WHERE x.MaNganh=n.Ma);
+    INSERT dbo.DanhMucLop(MaLop,MaNganh,KhoaHoc,LaLopMoPhong)
+    SELECT CONCAT(n.Ma,s.So,N'-K',k.Khoa),n.Ma,k.Khoa,1
+    FROM @Nganh n CROSS JOIN (VALUES(64),(65),(66),(67)) k(Khoa) CROSS JOIN(VALUES(1),(2))s(So)
+    WHERE NOT EXISTS(SELECT 1 FROM dbo.DanhMucLop l WHERE l.MaLop=CONCAT(n.Ma,s.So,N'-K',k.Khoa));
+    COMMIT TRANSACTION;
+END TRY
+BEGIN CATCH
+    IF @@TRANCOUNT>0 ROLLBACK TRANSACTION;
+    THROW;
+END CATCH;
 GO
