@@ -25,7 +25,7 @@ public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSessi
         return prefix + separator + entry;
     }
 
-    public async Task<List<BedManagementRow>> GetBedsAsync(string? keyword = null)
+    public async Task<List<BedManagementRow>> GetBedsAsync(string? keyword = null, string? status = null)
     {
         await using var db = createDb();
         await AuthPolicy.RequireAsync(db, session, AppPermission.ManageRooms);
@@ -35,6 +35,8 @@ public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSessi
             var key = keyword.Trim();
             query = query.Where(x => x.MaGiuong.Contains(key) || x.MaPhong.Contains(key) || x.MaPhongNavigation.MaToaNavigation.TenToa.Contains(key));
         }
+        if (!string.IsNullOrWhiteSpace(status) && status != "Tất cả")
+            query = query.Where(x => x.TrangThai == status);
         return await query.OrderBy(x => x.MaPhong).ThenBy(x => x.MaGiuong)
             .Select(x => new BedManagementRow(x.MaGiuong,x.MaPhong,x.MaPhongNavigation.MaToaNavigation.TenToa,x.TenGiuong,x.ViTri,x.TrangThai)).ToListAsync();
     }
@@ -54,8 +56,10 @@ public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSessi
         await tx.CommitAsync();
     }
 
-    public async Task AddBedAsync(string roomId)
+    public async Task AddBedAsync(string roomId, string position)
     {
+        position = (position ?? "").Trim();
+        if (position is not ("Tầng dưới" or "Tầng trên")) throw new InvalidOperationException("Chọn Tầng dưới hoặc Tầng trên.");
         await using var db = createDb();
         await AuthPolicy.RequireAsync(db, session, AppPermission.ConfigureRooms);
         await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -65,14 +69,14 @@ public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSessi
             throw new InvalidOperationException("Không thể thêm giường vào phòng hoặc tòa đang bảo trì.");
         var bedCount = await db.Giuongs.CountAsync(x => x.MaPhong == roomId);
         if (bedCount != room.SoChoToiDa) throw new InvalidOperationException("Số giường hiện có không khớp sức chứa. Hãy mở sửa phòng để đồng bộ trước.");
-        if (room.SoChoToiDa >= 1000) throw new InvalidOperationException("Sức chứa phòng đã đạt giới hạn.");
+        if (room.SoChoToiDa >= 8) throw new InvalidOperationException("Sức chứa phòng đã đạt giới hạn 8 giường.");
         var usedIds = (await db.Giuongs.Where(x => x.MaGiuong.StartsWith(roomId + "-G")).Select(x => x.MaGiuong).ToListAsync())
             .ToHashSet(StringComparer.OrdinalIgnoreCase);
         var index = 1;
         while (!usedIds.Add($"{roomId}-G{index}")) index++;
         room.SoChoToiDa++;
         room.TrangThai = room.SoNguoiHienTai >= room.SoChoToiDa ? "Đã đầy" : "Còn chỗ";
-        db.Giuongs.Add(new Giuong { MaGiuong = $"{roomId}-G{index}", MaPhong = roomId, TenGiuong = $"Giường {index}", TrangThai = "Trống" });
+        db.Giuongs.Add(new Giuong { MaGiuong = $"{roomId}-G{index}", MaPhong = roomId, TenGiuong = $"Giường {index}", ViTri = position, TrangThai = "Trống" });
         await db.SaveChangesAsync();
         await tx.CommitAsync();
     }

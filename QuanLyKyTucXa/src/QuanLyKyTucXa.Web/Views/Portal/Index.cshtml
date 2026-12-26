@@ -1,0 +1,4 @@
+@model DashboardModel
+@{ViewData["Title"]="Tổng quan";}
+<section class="hero"><span>TRUNG TÂM ĐIỀU HÀNH</span><h1>Quản lý ký túc xá</h1><p>Theo dõi sinh viên, phòng ở và các đơn đăng ký tại một nơi.</p><a class="light-button" href="/Portal/RegisterDorm">+ Tạo đơn đăng ký</a></section>
+<div class="stats">@foreach(var item in new[]{("Sinh viên",Model.Students),("Phòng quản lý",Model.Rooms),("Giường trống",Model.EmptyBeds),("Đơn chờ duyệt",Model.Pending)}){<article><span>@item.Item1</span><strong>@item.Item2</strong><small>Cập nhật từ database</small></article>}</div><section class="card"><h2>Bắt đầu công việc</h2><p class="muted">Dữ liệu dùng chung với ứng dụng WinForms trên máy này.</p><div class="quick"><a href="/Portal/Students">Quản lý sinh viên →</a><a href="/Portal/Rooms">Danh sách phòng →</a><a href="/Portal/Applications">Tra cứu đơn đăng ký →</a></div></section>
