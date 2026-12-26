@@ -33,7 +33,7 @@ public sealed class PhongGiuongService(Func<AppDbContext> createDb, AuthSession?
         value.MaPhong = Required(value.MaPhong, "Mã phòng", 20);
         value.TenPhong = Required(value.TenPhong, "Tên phòng", 50);
         value.LoaiPhong = Required(value.LoaiPhong, "Loại phòng", 50);
-        if (value.SoChoToiDa is < 1 or > 1000) throw new InvalidOperationException("Sức chứa phải từ 1 đến 1000.");
+        if (value.SoChoToiDa is < 1 or > 8) throw new InvalidOperationException("Sức chứa phải từ 1 đến 8.");
         if (value.GiaPhong < 0 || value.GiaPhong > 9999999999999999.99m) throw new InvalidOperationException("Giá phòng không hợp lệ.");
         if (value.GhiChu?.Length > 255) throw new InvalidOperationException("Ghi chú tối đa 255 ký tự.");
         await using var db = createDb();

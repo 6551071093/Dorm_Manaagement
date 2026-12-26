@@ -122,7 +122,7 @@ CREATE TABLE dbo.Phong (
     CONSTRAINT FK_Phong_ToaNha FOREIGN KEY (MaToa) 
         REFERENCES dbo.ToaNha (MaToa) ON DELETE CASCADE,
     CONSTRAINT CK_Phong_Tang CHECK (Tang > 0),
-    CONSTRAINT CK_Phong_SoChoToiDa CHECK (SoChoToiDa > 0),
+    CONSTRAINT CK_Phong_SoChoToiDa CHECK (SoChoToiDa BETWEEN 1 AND 8),
     CONSTRAINT CK_Phong_SoNguoiHienTai CHECK (SoNguoiHienTai >= 0 AND SoNguoiHienTai <= SoChoToiDa),
     CONSTRAINT CK_Phong_GiaPhong CHECK (GiaPhong >= 0),
     CONSTRAINT CK_Phong_TrangThai CHECK (TrangThai IN (N'Còn chỗ', N'Đã đầy', N'Đang sửa chữa'))
