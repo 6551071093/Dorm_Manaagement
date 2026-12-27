@@ -69,7 +69,7 @@ internal sealed class DbConnectionConfigDialog : Form
 
     private readonly Button _btnSave = new()
     {
-        Text = "Lưu & Tiếp tục",
+        Text = "Lưu && Tiếp tục",
         Tag = "primary"
     };
 

@@ -698,7 +698,7 @@ public partial class FrmMain : Form
         SetStatus($"Phân hệ {feature} chưa sẵn sàng");
     }
 
-    private void SetStatus(string message) => classicStatusText.Text = message;
+    private void SetStatus(string message) => classicStatusText.Text = (message ?? string.Empty).Replace("&", "&&");
 
     protected override void OnFormClosed(FormClosedEventArgs e)
     {

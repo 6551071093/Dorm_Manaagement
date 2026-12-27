@@ -17,14 +17,15 @@ public partial class ChangePasswordDialog : Form
         _busy = true;
         tlpFields.Enabled = btnSave.Enabled = btnCancel.Enabled = false;
         lblMessage.Text = "Đang đổi mật khẩu...";
+        var ok = false;
         try
         {
             await _service.ChangePasswordAsync(_session, txtCurrentPassword.Text, txtNewPassword.Text);
-            DialogResult = DialogResult.OK;
+            ok = true;
         }
         catch (Exception ex) { lblMessage.Text = ex is InvalidOperationException or UnauthorizedAccessException ? ex.Message : "Không đổi được mật khẩu. Kiểm tra kết nối rồi thử lại."; }
-        finally { _busy = false; tlpFields.Enabled = btnSave.Enabled = btnCancel.Enabled = true; }
-        if (DialogResult == DialogResult.OK) Close();
+        finally { _busy = false; if (!IsDisposed && !Disposing) tlpFields.Enabled = btnSave.Enabled = btnCancel.Enabled = true; }
+        if (ok && !IsDisposed && !Disposing) { DialogResult = DialogResult.OK; Close(); }
     }
     private void Cancel_Click(object? sender, EventArgs e) { if (!_busy) Close(); }
     private void Auth_FormClosing(object? sender, FormClosingEventArgs e) { if (_busy) e.Cancel = true; }

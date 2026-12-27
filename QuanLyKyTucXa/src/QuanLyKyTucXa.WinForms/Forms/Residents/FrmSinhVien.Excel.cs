@@ -1,3 +1,4 @@
+using Serilog;
 using QuanLyKyTucXa.Infrastructure.ImportExport;
 using QuanLyKyTucXa.Infrastructure.Security;
 
@@ -21,9 +22,11 @@ public partial class FrmSinhVien
         await RunExcelAsync(async progress =>
         {
             var students = await StudentService.GetForExportAsync(ids);
+            if (IsDisposed || Disposing) return;
             if (students.Count != ids.Length) throw new InvalidOperationException("Danh sách đã thay đổi. Hãy làm mới trước khi xuất.");
             prgExcel.Style = ProgressBarStyle.Continuous;
             await Task.Run(() => SinhVienExcelService.Write(dialog.FileName, students, progress: progress));
+            if (IsDisposed || Disposing) return;
             MessageBox.Show(this, $"Đã xuất {students.Count:N0} hồ sơ.", "Xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
         });
     }
@@ -43,14 +46,17 @@ public partial class FrmSinhVien
         {
             prgExcel.Style = ProgressBarStyle.Continuous;
             var preview = await Task.Run(() => SinhVienExcelService.Read(dialog.FileName, progress));
+            if (IsDisposed || Disposing) return;
             prgExcel.Style = ProgressBarStyle.Marquee;
             if (preview.Students.Count > 0)
                 preview.Errors.AddRange(await StudentService.GetImportErrorsAsync(preview.Students));
+            if (IsDisposed || Disposing) return;
             prgExcel.Style = ProgressBarStyle.Continuous;
             using var confirm = new StudentImportPreviewDialog(preview.Students, preview.Errors);
             if (confirm.ShowDialog(this) != DialogResult.OK) return;
             prgExcel.Style = ProgressBarStyle.Marquee;
             var count = await StudentService.ImportAsync(preview.Students);
+            if (IsDisposed || Disposing) return;
             imported = true;
             MessageBox.Show(this, $"Đã nhập {count:N0} sinh viên. Các hồ sơ đang chờ xếp phòng.", "Nhập Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
         });
@@ -73,6 +79,7 @@ public partial class FrmSinhVien
         await RunExcelAsync(async progress =>
         {
             await Task.Run(() => SinhVienExcelService.Write(dialog.FileName, [], template: true, progress: progress));
+            if (IsDisposed || Disposing) return;
             MessageBox.Show(this, "Đã tạo mẫu Excel. Xem sheet HuongDan trước khi nhập.", "Mẫu Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
         });
     }
@@ -92,7 +99,11 @@ public partial class FrmSinhVien
         });
         try { await action(progress); }
         catch (InvalidOperationException ex) { MessageBox.Show(this, ex.Message, "Excel sinh viên", MessageBoxButtons.OK, MessageBoxIcon.Warning); }
-        catch (Exception) { MessageBox.Show(this, "Không xử lý được file hoặc database. Hãy đóng file Excel nếu đang mở, kiểm tra định dạng và kết nối rồi thử lại.", "Excel sinh viên", MessageBoxButtons.OK, MessageBoxIcon.Error); }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Lỗi xử lý Excel sinh viên");
+            MessageBox.Show(this, "Không xử lý được file hoặc database. Hãy đóng file Excel nếu đang mở, kiểm tra định dạng và kết nối rồi thử lại.", "Excel sinh viên", MessageBoxButtons.OK, MessageBoxIcon.Error);
+        }
         finally
         {
             _excelBusy = false;

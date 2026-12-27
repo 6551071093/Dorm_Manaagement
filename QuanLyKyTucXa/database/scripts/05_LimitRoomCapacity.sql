@@ -1,4 +1,6 @@
 -- Applies the room capacity ceiling to databases that already exist.
+USE [QuanLyKTXDB];
+GO
 IF OBJECT_ID(N'dbo.Phong', N'U') IS NOT NULL
 BEGIN
     IF EXISTS (SELECT 1 FROM dbo.Phong WHERE SoChoToiDa NOT BETWEEN 1 AND 8)

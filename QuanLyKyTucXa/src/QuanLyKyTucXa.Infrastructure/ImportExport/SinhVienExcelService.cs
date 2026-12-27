@@ -15,8 +15,30 @@ public static class SinhVienExcelService
 
     public static StudentImportPreview Read(string path, IProgress<int>? progress = null)
     {
+        if (!File.Exists(path)) throw new InvalidOperationException("Không tìm thấy file Excel đã chọn.");
         if (new FileInfo(path).Length > 20 * 1024 * 1024) throw new InvalidOperationException("File Excel tối đa 20 MB.");
-        using var workbook = new XLWorkbook(path);
+        FileStream stream;
+        try
+        {
+            stream = new FileStream(path, FileMode.Open, FileAccess.Read, FileShare.ReadWrite);
+        }
+        catch (IOException ex)
+        {
+            throw new InvalidOperationException("Không đọc được file Excel (file có thể đang bị khóa bởi chương trình khác hoặc không truy cập được). Hãy đóng file và thử lại.", ex);
+        }
+        using var _stream = stream;
+        XLWorkbook workbook;
+        try
+        {
+            workbook = new XLWorkbook(stream);
+        }
+        catch (Exception ex) when (ex is not InvalidOperationException)
+        {
+            throw new InvalidOperationException("File không đúng định dạng Excel Workbook (*.xlsx) hợp lệ hoặc đang được đặt mật khẩu bảo vệ. Hãy lưu lại dưới dạng .xlsx không mật khẩu rồi thử lại.", ex);
+        }
+        using var _workbook = workbook;
+        if (workbook.Worksheets.Count == 0)
+            throw new InvalidOperationException("File Excel không có sheet dữ liệu nào.");
         var sheet = workbook.Worksheets.FirstOrDefault(x => x.Name == "SinhVien") ?? workbook.Worksheets.First();
         var columns = new Dictionary<string, int>(StringComparer.OrdinalIgnoreCase);
         for (var c = 1; c <= (sheet.LastColumnUsed()?.ColumnNumber() ?? 0); c++)
@@ -118,6 +140,10 @@ public static class SinhVienExcelService
         var destination = Path.GetFullPath(path);
         var temp = Path.Combine(Path.GetDirectoryName(destination)!, "." + Guid.NewGuid().ToString("N") + ".xlsx");
         try { workbook.SaveAs(temp); File.Move(temp, destination, true); }
+        catch (IOException ex)
+        {
+            throw new InvalidOperationException("Không thể ghi file Excel vì file đích đang được mở ở chương trình khác. Hãy đóng file rồi thử lại.", ex);
+        }
         finally { if (File.Exists(temp)) File.Delete(temp); }
         progress?.Report(100);
     }

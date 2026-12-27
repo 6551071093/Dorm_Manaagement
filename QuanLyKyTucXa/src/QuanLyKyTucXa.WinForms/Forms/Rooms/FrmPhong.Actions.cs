@@ -31,6 +31,8 @@ public partial class FrmPhong
         {
             await RoomService.DeleteAsync(id);
             await RefreshViewAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã xóa phòng {id}.", "Phòng", MessageBoxButtons.OK, MessageBoxIcon.Information);
         });
     }
     private async Task EditRoomAsync(string? id)
@@ -50,6 +52,8 @@ public partial class FrmPhong
             dgvPhong.FirstDisplayedScrollingRowIndex = row.Index;
             break;
         }
+        if (!IsDisposed && !Disposing)
+            MessageBox.Show(this, id is null ? $"Đã thêm phòng {dialog.SavedId}." : $"Đã cập nhật phòng {dialog.SavedId}.", "Phòng", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
     private async Task RunRoomActionAsync(Func<Task> action)
     {

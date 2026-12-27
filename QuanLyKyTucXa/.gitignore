@@ -49,7 +49,9 @@ logs/
 database/backups/*.bak
 *.mdf
 *.ldf
-
+pictures/
+docs/reports/thanh-vien
+huong-dan-cai-dat-may-dich.md
 # Artifacts & publish outputs
 artifacts/publish/*
 !artifacts/publish/.gitkeep

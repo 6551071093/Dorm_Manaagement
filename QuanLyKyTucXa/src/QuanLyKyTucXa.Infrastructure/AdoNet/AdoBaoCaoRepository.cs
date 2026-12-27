@@ -90,9 +90,9 @@ public sealed class AdoBaoCaoRepository
             new SqlParameter("@Nam", SqlDbType.Int) { Value = year });
     }
 
-    public Task<List<OverdueInvoiceRow>> GetOverdueInvoicesAsync(int? month = null, int? year = null)
+    public async Task<List<OverdueInvoiceRow>> GetOverdueInvoicesAsync(int? month = null, int? year = null)
     {
-        return _db.QueryListAsync(
+        var rows = await _db.QueryListAsync(
             "dbo.sp_GetSinhVienChuaThanhToanHoaDon",
             CommandType.StoredProcedure,
             reader => new OverdueInvoiceRow(
@@ -103,7 +103,7 @@ public sealed class AdoBaoCaoRepository
                 ReadNullableString(reader, "SoDienThoai"),
                 ReadString(reader, "MaPhong"),
                 ReadString(reader, "TenPhong"),
-                ReadString(reader, "MaToa"),
+                HasColumn(reader, "MaToa") ? ReadString(reader, "MaToa") : string.Empty,
                 ReadString(reader, "TenToa"),
                 ReadInt(reader, "Thang"),
                 ReadInt(reader, "Nam"),
@@ -114,6 +114,38 @@ public sealed class AdoBaoCaoRepository
                 ReadString(reader, "TrangThai")),
             new SqlParameter("@Thang", SqlDbType.Int) { Value = month.HasValue ? month.Value : DBNull.Value },
             new SqlParameter("@Nam", SqlDbType.Int) { Value = year.HasValue ? year.Value : DBNull.Value });
+
+        if (!rows.Any(x => string.IsNullOrWhiteSpace(x.MaToa)))
+            return rows;
+
+        // Tương thích ngược khi máy thành viên chưa chạy lại 03_StoredProcedures_Views.sql (SP cũ thiếu cột MaToa).
+        var roomToTower = (await _db.QueryListAsync(
+                "SELECT MaPhong, MaToa FROM dbo.Phong",
+                CommandType.Text,
+                reader => (MaPhong: ReadString(reader, "MaPhong"), MaToa: ReadString(reader, "MaToa"))))
+            .GroupBy(x => x.MaPhong, StringComparer.OrdinalIgnoreCase)
+            .ToDictionary(g => g.Key, g => g.First().MaToa, StringComparer.OrdinalIgnoreCase);
+
+        for (var i = 0; i < rows.Count; i++)
+        {
+            var item = rows[i];
+            if (!string.IsNullOrWhiteSpace(item.MaToa)) continue;
+
+            string resolvedTower;
+            if (roomToTower.TryGetValue(item.MaPhong, out var mappedTower) && !string.IsNullOrWhiteSpace(mappedTower))
+            {
+                resolvedTower = mappedTower;
+            }
+            else
+            {
+                var dashIndex = item.MaPhong.IndexOf('-');
+                resolvedTower = dashIndex > 0 ? item.MaPhong[..dashIndex] : item.MaPhong;
+            }
+
+            rows[i] = item with { MaToa = resolvedTower };
+        }
+
+        return rows;
     }
 
     public Task<List<TowerOccupancyRow>> GetTowerOccupancyAsync()
@@ -178,6 +210,16 @@ public sealed class AdoBaoCaoRepository
                 ReadInt(reader, "SoSuCo"),
                 ReadDecimal(reader, "TongChiPhi")),
             new SqlParameter("@Nam", SqlDbType.Int) { Value = year });
+    }
+
+    private static bool HasColumn(SqlDataReader reader, string column)
+    {
+        for (var i = 0; i < reader.FieldCount; i++)
+        {
+            if (string.Equals(reader.GetName(i), column, StringComparison.OrdinalIgnoreCase))
+                return true;
+        }
+        return false;
     }
 
     private static int ReadInt(SqlDataReader reader, string column)

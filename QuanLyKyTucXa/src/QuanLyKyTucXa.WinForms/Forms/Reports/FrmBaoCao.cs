@@ -131,6 +131,7 @@ public sealed class FrmBaoCao : Form
         _lblTitle = new Label
         {
             Text = "Báo cáo & In ấn",
+            UseMnemonic = false,
             Dock = DockStyle.Fill,
             Tag = "title",
             TextAlign = ContentAlignment.MiddleLeft
@@ -645,8 +646,13 @@ public sealed class FrmBaoCao : Form
             await ThongKeService.ExportTableToExcelAsync(dialog.FileName, _cboReportType.Text, headers, rows, progress);
             MessageBox.Show(this, "Xuất báo cáo Excel thành công.", "Xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
+        catch (InvalidOperationException ex)
+        {
+            MessageBox.Show(this, ex.Message, "Xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+        }
         catch (Exception ex)
         {
+            Log.Error(ex, "Không thể xuất báo cáo Excel");
             MessageBox.Show(this, "Không thể xuất Excel: " + ex.Message, "Xuất Excel", MessageBoxButtons.OK, MessageBoxIcon.Error);
         }
         finally
