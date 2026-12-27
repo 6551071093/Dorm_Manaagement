@@ -416,7 +416,7 @@ public partial class FrmMain : Form
             {
                 Text = tower == allTowers ? allTowers : "Tòa " + tower,
                 AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                MinimumSize = new Size(76, 32), Padding = new Padding(10, 3, 10, 3),
+                MinimumSize = new Size(66, 32), Padding = new Padding(8, 3, 8, 3),
                 TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat,
                 BackColor = selected ? Color.White : Color.FromArgb(242, 246, 252),
                 ForeColor = selected ? Color.FromArgb(14, 34, 64) : Color.FromArgb(91, 107, 133),
