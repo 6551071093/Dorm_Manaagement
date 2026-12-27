@@ -520,6 +520,7 @@ internal sealed class HandoverDialog:Form
             {
                 await _onConfirm(this);
                 if (IsDisposed || Disposing) return;
+                _saving = false;
                 DialogResult = DialogResult.OK;
                 Close();
             }
