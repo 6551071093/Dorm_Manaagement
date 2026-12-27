@@ -101,7 +101,9 @@ public partial class FrmSinhVien
             {
                 cboKhoa.Items.Clear();
                 cboKhoa.Items.Add("Tất cả khoa");
-                cboKhoa.Items.AddRange(_academicCatalog.Faculties.Concat(_students.Select(s => s.Khoa)).Where(x => !string.IsNullOrWhiteSpace(x))
+                // Keep the filter aligned with the faculty choices in StudentEditDialog.
+                // Student rows can contain legacy faculty names that are no longer in the catalog.
+                cboKhoa.Items.AddRange(_academicCatalog.Faculties.Where(x => !string.IsNullOrWhiteSpace(x))
                     .Distinct().OrderBy(x => x).Cast<object>().ToArray());
                 cboKhoa.SelectedIndex = 0;
                 cboLop.SelectedIndex = 0;
@@ -141,8 +143,8 @@ public partial class FrmSinhVien
         {
             cboLop.Items.Clear();
             cboLop.Items.Add("Tất cả lớp");
-            cboLop.Items.AddRange(_students.Where(s => faculty is null || s.Khoa == faculty)
-                .Select(s => s.Lop).Concat(_academicCatalog.Classes.Where(x => faculty is null || x.Faculty == faculty).Select(x => x.Code)).Where(x => !string.IsNullOrWhiteSpace(x))
+            cboLop.Items.AddRange(_academicCatalog.Classes.Where(x => faculty is null || x.Faculty == faculty)
+                .Select(x => x.Code).Where(x => !string.IsNullOrWhiteSpace(x))
                 .Distinct().OrderBy(x => x).Cast<object>().ToArray());
             cboLop.SelectedIndex = previous is not null && cboLop.Items.Contains(previous)
                 ? cboLop.Items.IndexOf(previous) : 0;
