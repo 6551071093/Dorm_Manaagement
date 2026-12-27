@@ -1,0 +1,3 @@
+@model List<QuanLyKyTucXa.Infrastructure.Services.DangKyRow>
+@{ViewData["Title"]="Duyệt đơn";}
+<div class="page-heading"><h1>Duyệt đơn đăng ký KTX</h1><span class="badge">@Model.Count đơn chờ duyệt</span></div><section class="table-card"><table><thead><tr><th>Mã đơn</th><th>Sinh viên</th><th>Phòng đề xuất</th><th>Học kỳ</th><th>Ghi chú</th><th>Xử lý</th></tr></thead><tbody>@foreach(var a in Model){<tr><td>#@a.MaDangKy</td><td>@a.HoTen<small>@a.MaSv</small></td><td>@(a.MaPhong??"Chưa chọn")</td><td>@a.HocKy · @a.NamHoc</td><td>@a.GhiChu</td><td><a class="primary" href="/Portal/Approve/@a.MaDangKy">Xét duyệt</a></td></tr>}</tbody></table>@if(Model.Count==0){<div class="empty">Không có đơn chờ duyệt.</div>}</section>

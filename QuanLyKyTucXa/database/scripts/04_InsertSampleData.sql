@@ -29,6 +29,7 @@ IF OBJECT_ID(N'dbo.BienBanBanGiao', N'U') IS NOT NULL EXEC(N'DELETE FROM dbo.Bie
 IF OBJECT_ID(N'dbo.TaiSanPhong', N'U') IS NOT NULL EXEC(N'DELETE FROM dbo.TaiSanPhong');
 DELETE FROM dbo.HopDong;
 DELETE FROM dbo.DangKyKtx;
+DBCC CHECKIDENT (N'dbo.DangKyKtx', RESEED, 0); -- Seeded application IDs start again at 1.
 DELETE FROM dbo.Giuong;
 DELETE FROM dbo.Phong;
 DELETE FROM dbo.ToaNha;

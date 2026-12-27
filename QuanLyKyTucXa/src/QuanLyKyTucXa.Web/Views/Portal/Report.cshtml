@@ -1,0 +1,2 @@
+@{ViewData["Title"]="Gửi báo hỏng";}
+<h1>Gửi báo hỏng</h1><form method="post" class="card edit-form">@Html.AntiForgeryToken()<label>Tiêu đề<input name="title" required maxlength="100"/></label><br/><label>Mô tả<textarea name="description" required maxlength="1000"></textarea></label><div class="form-actions"><a href="/Portal/Personal">Quay lại</a><button class="primary">Gửi báo hỏng</button></div></form>

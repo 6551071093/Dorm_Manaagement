@@ -94,7 +94,7 @@ public sealed class DangKyKtxService(Func<AppDbContext> createDb, AuthSession? s
                 || (x.MaPhongDeXuat != null && x.MaPhongDeXuat.Contains(key)));
         }
         if (!string.IsNullOrWhiteSpace(status) && status != "Tất cả trạng thái") q = q.Where(x => x.TrangThai == status);
-        return await q.OrderByDescending(x => x.NgayDangKy).ThenByDescending(x => x.MaDangKy)
+        return await q.OrderBy(x => x.MaDangKy)
             .Select(x => new DangKyRow(x.MaDangKy, x.MaSv, x.MaSvNavigation.HoTen, x.MaPhongDeXuat,
                 x.HocKy, x.NamHoc, x.NgayDangKy, x.TrangThai, x.GhiChu)).ToListAsync();
     }

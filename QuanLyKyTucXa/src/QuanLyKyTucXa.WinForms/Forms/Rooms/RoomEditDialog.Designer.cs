@@ -268,7 +268,7 @@ partial class RoomEditDialog
         nudSucChua.Dock = DockStyle.Top;
         nudSucChua.Location = new Point(150, 218);
         nudSucChua.Margin = new Padding(0, 5, 0, 8);
-        nudSucChua.Maximum = new decimal(new int[] { 1000, 0, 0, 0 });
+        nudSucChua.Maximum = new decimal(new int[] { 8, 0, 0, 0 });
         nudSucChua.Minimum = new decimal(new int[] { 1, 0, 0, 0 });
         nudSucChua.Name = "nudSucChua";
         nudSucChua.Size = new Size(356, 30);

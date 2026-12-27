@@ -54,6 +54,7 @@ Write-Host ""
 Invoke-SqlFile (Join-Path $scriptDir "01_CreateDatabase_Tables.sql")
 Invoke-SqlFile (Join-Path $scriptDir "02_CreateIndexes_Triggers.sql")
 Invoke-SqlFile (Join-Path $scriptDir "03_StoredProcedures_Views.sql")
+Invoke-SqlFile (Join-Path $scriptDir '05_LimitRoomCapacity.sql')
 
 if ($DataMode -eq "Sample") {
     Invoke-SqlFile (Join-Path $scriptDir "04_InsertSampleData.sql")
