@@ -8,6 +8,7 @@ namespace QuanLyKyTucXa.Infrastructure.Services;
 public sealed record ContractRoomRow(string ContractId, string StudentId, string StudentName, string RoomId, string BedId, DateOnly Start, DateOnly End, decimal RoomPrice, string Status, decimal Outstanding, string? History);
 public sealed record AvailableBedRow(string BedId, string RoomId, string TowerName, decimal RoomPrice);
 public sealed record BedManagementRow(string BedId, string RoomId, string TowerName, string BedName, string? Position, string Status);
+public sealed record BedAdditionRoomOption(string MaPhong, string TenToa, int SoGiuongHienTai, int SoChoToiDa);
 
 public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSession? session)
 {
@@ -54,6 +55,17 @@ public sealed class RoomOperationsService(Func<AppDbContext> createDb, AuthSessi
         bed.TrangThai = status;
         await db.SaveChangesAsync();
         await tx.CommitAsync();
+    }
+
+    public async Task<List<BedAdditionRoomOption>> GetRoomsForBedAdditionAsync()
+    {
+        await using var db = createDb();
+        await AuthPolicy.RequireAsync(db, session, AppPermission.ConfigureRooms);
+        return await db.Phongs.AsNoTracking()
+            .Where(x => x.TrangThai != "Đang sửa chữa" && x.MaToaNavigation.TrangThai == "Hoạt động")
+            .OrderBy(x => x.MaPhong)
+            .Select(x => new BedAdditionRoomOption(x.MaPhong, x.MaToaNavigation.TenToa, x.Giuongs.Count, x.SoChoToiDa))
+            .ToListAsync();
     }
 
     public async Task AddBedAsync(string roomId, string position)

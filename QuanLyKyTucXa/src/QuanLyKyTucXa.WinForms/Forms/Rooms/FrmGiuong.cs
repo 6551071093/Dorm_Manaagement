@@ -27,6 +27,7 @@ public sealed class FrmGiuong : Form
     private readonly TextBox _search = new() { Width = 220, PlaceholderText = "Mã giường, phòng, tòa" };
     private readonly ComboBox _statusFilter = new() { Width = 140, DropDownStyle = ComboBoxStyle.DropDownList };
     private readonly ComboBox _status = new() { Width = 135, DropDownStyle = ComboBoxStyle.DropDownList };
+    private readonly Label _lblSelectedBed = new() { AutoSize = true, Text = "Chọn 1 giường bên dưới để đổi trạng thái" };
     private readonly Button _find = new() { Text = "Tìm" };
     private readonly Button _save = new() { Text = "Cập nhật trạng thái" };
     private readonly Button _add = new() { Text = "Thêm giường" };
@@ -94,23 +95,43 @@ public sealed class FrmGiuong : Form
         };
         var filterStatusLabel = new Label { Text = "Lọc trạng thái", AutoSize = true, Margin = new Padding(StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), StandardPageStyle.Px(6, DeviceDpi), 0) };
         _statusFilter.Margin = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(12, DeviceDpi), 0);
-        var targetStatusLabel = new Label { Text = "Đổi thành", AutoSize = true, Margin = new Padding(0, StandardPageStyle.Px(8, DeviceDpi), StandardPageStyle.Px(6, DeviceDpi), 0) };
-        _status.Margin = new Padding(0, StandardPageStyle.Px(4, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
-        _status.SelectedIndexChanged += (_, _) => UpdateStatusButton();
         StandardPageStyle.StylePrimaryButton(_find, DeviceDpi);
         StandardPageStyle.StyleSecondaryButton(_save, DeviceDpi);
         StandardPageStyle.StyleSecondaryButton(_refresh, DeviceDpi);
         _find.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
-        _save.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
         _refresh.Margin = new Padding(0, StandardPageStyle.Px(2, DeviceDpi), 0, 0);
 
         _find.Click += async (_, _) => await ReloadAsync();
         _statusFilter.SelectionChangeCommitted += async (_, _) => await ReloadAsync();
-        _save.Click += async (_, _) => await SaveAsync();
-        _save.Visible = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
         _refresh.Click += async (_, _) => await ReloadAsync();
 
-        filterFlow.Controls.AddRange([_search, _find, filterStatusLabel, _statusFilter, targetStatusLabel, _status, _save, _refresh]);
+        filterFlow.Controls.AddRange([_search, _find, filterStatusLabel, _statusFilter, _refresh]);
+
+        var canConfigure = AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
+        var statusBar = new FlowLayoutPanel
+        {
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            WrapContents = true,
+            BackColor = Color.FromArgb(238, 243, 250),
+            BorderStyle = BorderStyle.FixedSingle,
+            Padding = new Padding(StandardPageStyle.Px(10, DeviceDpi), StandardPageStyle.Px(6, DeviceDpi), StandardPageStyle.Px(10, DeviceDpi), StandardPageStyle.Px(6, DeviceDpi)),
+            Visible = canConfigure
+        };
+        _lblSelectedBed.ForeColor = StandardPageStyle.TitleColor;
+        _lblSelectedBed.Margin = new Padding(0, StandardPageStyle.Px(7, DeviceDpi), StandardPageStyle.Px(16, DeviceDpi), 0);
+        var targetStatusLabel = new Label
+        {
+            Text = "Đổi trạng thái:",
+            AutoSize = true,
+            Margin = new Padding(0, StandardPageStyle.Px(7, DeviceDpi), StandardPageStyle.Px(6, DeviceDpi), 0)
+        };
+        _status.Margin = new Padding(0, StandardPageStyle.Px(3, DeviceDpi), StandardPageStyle.Px(8, DeviceDpi), 0);
+        _status.SelectedIndexChanged += (_, _) => UpdateStatusButton();
+        _save.Margin = new Padding(0, StandardPageStyle.Px(1, DeviceDpi), 0, 0);
+        _save.Click += async (_, _) => await SaveAsync();
+        statusBar.Controls.AddRange([_lblSelectedBed, targetStatusLabel, _status, _save]);
 
         var legend = new Label
         {
@@ -125,6 +146,7 @@ public sealed class FrmGiuong : Form
 
         var body = new Panel { Dock = DockStyle.Fill, BackColor = StandardPageStyle.PageBack };
         body.Controls.Add(_grid);
+        body.Controls.Add(statusBar);
         body.Controls.Add(_roomMap);
         body.Controls.Add(legend);
 
@@ -279,10 +301,27 @@ public sealed class FrmGiuong : Form
     private void UpdateEditor()
     {
         var bed = _grid.CurrentRow?.DataBoundItem as BedManagementRow;
-        _add.Enabled = bed is not null;
+        _add.Enabled = !_busy && AuthPolicy.Can(_session, AppPermission.ConfigureRooms);
         _delete.Enabled = bed?.Status == "Trống";
-        if (bed is not null && _status.Items.Contains(bed.Status)) _status.SelectedItem = bed.Status;
-        else _status.SelectedIndex = -1;
+        if (bed is null)
+        {
+            _lblSelectedBed.Text = "Chọn 1 giường bên dưới để đổi trạng thái";
+            _status.Enabled = false;
+            _status.SelectedIndex = -1;
+        }
+        else if (bed.Status == "Đang sử dụng")
+        {
+            _lblSelectedBed.Text = $"Giường đang chọn: {bed.BedId} (Đang sử dụng — đổi qua Hợp đồng)";
+            _status.Enabled = false;
+            _status.SelectedIndex = -1;
+        }
+        else
+        {
+            _lblSelectedBed.Text = $"Giường đang chọn: {bed.BedId} ({bed.Status})";
+            _status.Enabled = true;
+            if (_status.Items.Contains(bed.Status)) _status.SelectedItem = bed.Status;
+            else _status.SelectedIndex = 0;
+        }
         UpdateStatusButton();
     }
 
@@ -296,13 +335,32 @@ public sealed class FrmGiuong : Form
 
     private async Task AddAsync()
     {
-        if (_grid.CurrentRow?.DataBoundItem is not BedManagementRow bed) return;
-        using var dialog = new BedPositionDialog(bed.RoomId);
-        if (dialog.ShowDialog(this) != DialogResult.OK) return;
+        if (_busy) return;
+        var currentBed = _grid.CurrentRow?.DataBoundItem as BedManagementRow;
+        List<BedAdditionRoomOption> rooms;
         try
         {
-            await Service.AddBedAsync(bed.RoomId, dialog.Position!);
+            rooms = await Service.GetRoomsForBedAdditionAsync();
+        }
+        catch (Exception ex)
+        {
+            if (!IsDisposed && !Disposing) ShowError(ex, "Không tải được danh sách phòng.");
+            return;
+        }
+        if (IsDisposed || Disposing) return;
+        if (rooms.Count == 0)
+        {
+            MessageBox.Show(this, "Chưa có phòng đang hoạt động để thêm giường.", "Giường", MessageBoxButtons.OK, MessageBoxIcon.Information);
+            return;
+        }
+        using var dialog = new BedPositionDialog(rooms, currentBed?.RoomId);
+        if (dialog.ShowDialog(this) != DialogResult.OK || dialog.SelectedRoomId is null) return;
+        try
+        {
+            await Service.AddBedAsync(dialog.SelectedRoomId, dialog.Position!);
             await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã thêm giường mới ({dialog.Position}) vào phòng {dialog.SelectedRoomId}.", "Giường", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) { ShowError(ex); }
     }
@@ -316,6 +374,8 @@ public sealed class FrmGiuong : Form
         {
             await Service.DeleteBedAsync(bed.BedId);
             await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã xóa giường {bed.BedId}.", "Giường", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) { ShowError(ex); }
     }
@@ -329,6 +389,8 @@ public sealed class FrmGiuong : Form
         {
             await Service.SetBedConditionAsync(bed.BedId, targetStatus);
             await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã cập nhật trạng thái giường {bed.BedId} thành \"{targetStatus}\".", "Giường", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) { ShowError(ex); }
     }
@@ -350,28 +412,73 @@ public sealed class FrmGiuong : Form
 
 internal sealed class BedPositionDialog : Form
 {
+    private readonly ComboBox _room = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, FormattingEnabled = true };
     private readonly RadioButton _lower = new() { Text = "Tầng dưới", AutoSize = true, Margin = new Padding(14, 8, 28, 0) };
     private readonly RadioButton _upper = new() { Text = "Tầng trên", AutoSize = true, Margin = new Padding(0, 8, 14, 0) };
 
+    public string? SelectedRoomId => (_room.SelectedItem as BedAdditionRoomOption)?.MaPhong;
     public string? Position => _lower.Checked ? "Tầng dưới" : _upper.Checked ? "Tầng trên" : null;
 
-    public BedPositionDialog(string roomId)
+    public BedPositionDialog(IReadOnlyList<BedAdditionRoomOption> rooms, string? defaultRoomId)
     {
-        Text = $"Thêm giường vào phòng {roomId}";
+        Text = "Thêm giường mới";
         StandardDialogStyle.ApplyDialogBase(this);
-        ClientSize = new Size(460, 190);
-        MinimumSize = new Size(420, 175);
+        ClientSize = new Size(490, 265);
+        MinimumSize = new Size(440, 245);
+
+        _room.Format += (_, e) =>
+        {
+            if (e.ListItem is BedAdditionRoomOption r)
+                e.Value = $"{r.MaPhong} • {r.TenToa} ({r.SoGiuongHienTai}/8 giường)";
+        };
+        foreach (var room in rooms) _room.Items.Add(room);
+        var defaultIndex = -1;
+        if (!string.IsNullOrWhiteSpace(defaultRoomId))
+        {
+            for (var i = 0; i < rooms.Count; i++)
+            {
+                if (string.Equals(rooms[i].MaPhong, defaultRoomId, StringComparison.OrdinalIgnoreCase))
+                {
+                    defaultIndex = i;
+                    break;
+                }
+            }
+        }
+        if (defaultIndex < 0)
+        {
+            for (var i = 0; i < rooms.Count; i++)
+            {
+                if (rooms[i].SoGiuongHienTai < 8)
+                {
+                    defaultIndex = i;
+                    break;
+                }
+            }
+        }
+        if (rooms.Count > 0) _room.SelectedIndex = defaultIndex >= 0 ? defaultIndex : 0;
 
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
             ColumnCount = 1,
-            RowCount = 2,
+            RowCount = 3,
             Padding = new Padding(16)
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+
+        var roomGroup = new GroupBox
+        {
+            Text = "Chọn phòng *",
+            Dock = DockStyle.Top,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
+            Padding = new Padding(10, 8, 10, 10),
+            Margin = new Padding(0, 0, 0, 8)
+        };
+        roomGroup.Controls.Add(_room);
 
         var choices = new FlowLayoutPanel
         {
@@ -383,26 +490,26 @@ internal sealed class BedPositionDialog : Form
         choices.Controls.Add(_upper);
         var positionGroup = new GroupBox
         {
-            Text = "Chọn vị trí *",
+            Text = "Chọn vị trí * (mặc định trạng thái: Trống)",
             Dock = DockStyle.Fill,
             Padding = new Padding(8)
         };
         positionGroup.Controls.Add(choices);
 
-        var actions = new FlowLayoutPanel
-        {
-            Dock = DockStyle.Fill,
-            AutoSize = true,
-            AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            FlowDirection = FlowDirection.RightToLeft,
-            WrapContents = false
-        };
+        var actions = new FlowLayoutPanel { Dock = DockStyle.Fill };
+        StandardDialogStyle.StyleActionBar(actions, DeviceDpi);
         var cancel = new Button { Text = "Hủy", AutoSize = true, DialogResult = DialogResult.Cancel };
         var save = new Button { Text = "Thêm giường", AutoSize = true };
         StandardDialogStyle.StyleSecondaryButton(cancel, DeviceDpi);
         StandardDialogStyle.StylePrimaryButton(save, DeviceDpi);
         save.Click += (_, _) =>
         {
+            if (SelectedRoomId is null)
+            {
+                MessageBox.Show(this, "Hãy chọn phòng cần thêm giường.", "Thiếu phòng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _room.Focus();
+                return;
+            }
             if (Position is null)
             {
                 MessageBox.Show(this, "Hãy chọn Tầng dưới hoặc Tầng trên.", "Thiếu vị trí", MessageBoxButtons.OK, MessageBoxIcon.Warning);
@@ -412,11 +519,11 @@ internal sealed class BedPositionDialog : Form
             DialogResult = DialogResult.OK;
             Close();
         };
-        actions.Controls.Add(cancel);
-        actions.Controls.Add(save);
+        StandardDialogStyle.AddActionButtons(actions, DeviceDpi, cancel, save);
 
-        root.Controls.Add(positionGroup, 0, 0);
-        root.Controls.Add(actions, 0, 1);
+        root.Controls.Add(roomGroup, 0, 0);
+        root.Controls.Add(positionGroup, 0, 1);
+        root.Controls.Add(actions, 0, 2);
         Controls.Add(root);
         AcceptButton = save;
         CancelButton = cancel;
@@ -593,12 +700,16 @@ internal sealed class RoomAssetsDialog : Form
 
     private async Task SaveAsync()
     {
+        var isNew = _selectedAssetId is null;
+        var assetName = _name.Text.Trim();
         try
         {
             await Service.SaveRoomAssetAsync(new RoomAssetRow(_selectedAssetId ?? 0, _roomId, _name.Text,
-                (int)_quantity.Value, _condition.Text, _note.Text), _selectedAssetId is null);
+                (int)_quantity.Value, _condition.Text, _note.Text), isNew);
             await ReloadAsync();
             ResetFields();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, isNew ? $"Đã thêm tài sản '{assetName}'." : $"Đã cập nhật tài sản '{assetName}'.", "Tài sản phòng", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) { ShowError(ex); }
     }
@@ -606,9 +717,17 @@ internal sealed class RoomAssetsDialog : Form
     private async Task DeleteAsync()
     {
         if (_selectedAssetId is not int id) return;
-        if (MessageBox.Show(this, $"Xóa tài sản '{_name.Text}' khỏi phòng {_roomId}? Biên bản cũ vẫn được lưu.",
+        var assetName = _name.Text;
+        if (MessageBox.Show(this, $"Xóa tài sản '{assetName}' khỏi phòng {_roomId}? Biên bản cũ vẫn được lưu.",
                 "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Warning, MessageBoxDefaultButton.Button2) != DialogResult.Yes) return;
-        try { await Service.DeleteRoomAssetAsync(id, _roomId); await ReloadAsync(); ResetFields(); }
+        try
+        {
+            await Service.DeleteRoomAssetAsync(id, _roomId);
+            await ReloadAsync();
+            ResetFields();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã xóa tài sản '{assetName}'.", "Tài sản phòng", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
         catch (Exception ex) { ShowError(ex); }
     }
 

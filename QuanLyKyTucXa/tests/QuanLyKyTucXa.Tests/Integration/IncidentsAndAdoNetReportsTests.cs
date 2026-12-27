@@ -74,4 +74,79 @@ public sealed class IncidentsAndAdoNetReportsTests(SqlTestDatabaseFixture fixtur
         var overdueTowerA = await reportService.GetOverdueInvoicesAdoAsync(null, null, "A", null);
         Assert.All(overdueTowerA, r => Assert.Equal("A", r.MaToa));
     }
+
+    [Fact]
+    public async Task AdoBaoCaoRepository_FallsBackWhenLegacyProcedureLacksMaToaColumn()
+    {
+        await fixture.ResetSampleDataAsync();
+        var ado = new AdoBaoCaoRepository(fixture.ConnectionString);
+        try
+        {
+            await fixture.ExecuteSqlBatchesAsync(fixture.ConnectionString, """
+                ALTER PROCEDURE dbo.sp_GetSinhVienChuaThanhToanHoaDon
+                    @Thang INT = NULL,
+                    @Nam INT = NULL
+                AS
+                BEGIN
+                    SET NOCOUNT ON;
+                    SELECT
+                        hd.MaHoaDon,
+                        hd.MaHopDong,
+                        sv.MaSV,
+                        sv.HoTen AS TenSinhVien,
+                        sv.SoDienThoai,
+                        p.MaPhong,
+                        p.TenPhong,
+                        t.TenToa,
+                        hd.Thang,
+                        hd.Nam,
+                        hd.TongTien,
+                        ISNULL(tt.DaThanhToan, 0) AS DaThanhToan,
+                        CASE WHEN hd.TongTien - ISNULL(tt.DaThanhToan, 0) > 0 THEN hd.TongTien - ISNULL(tt.DaThanhToan, 0) ELSE 0 END AS ConNo,
+                        hd.HanThanhToan,
+                        hd.TrangThai
+                    FROM dbo.HoaDon hd
+                    INNER JOIN dbo.SinhVien sv ON sv.MaSV = hd.MaSV
+                    INNER JOIN dbo.Phong p ON p.MaPhong = hd.MaPhong
+                    INNER JOIN dbo.ToaNha t ON t.MaToa = p.MaToa
+                    LEFT JOIN (
+                        SELECT MaHoaDon, SUM(SoTien) AS DaThanhToan
+                        FROM dbo.ThanhToan
+                        GROUP BY MaHoaDon
+                    ) tt ON tt.MaHoaDon = hd.MaHoaDon
+                    WHERE hd.TrangThai IN (N'Chưa thanh toán', N'Thanh toán một phần', N'Quá hạn')
+                      AND (@Thang IS NULL OR hd.Thang = @Thang)
+                      AND (@Nam IS NULL OR hd.Nam = @Nam)
+                    ORDER BY hd.HanThanhToan ASC;
+                END
+                """);
+
+            var rows = await ado.GetOverdueInvoicesAsync();
+            Assert.NotEmpty(rows);
+            Assert.All(rows, r => Assert.False(string.IsNullOrWhiteSpace(r.MaToa)));
+        }
+        finally
+        {
+            await fixture.ExecuteScriptFileAsync("03_StoredProcedures_Views.sql");
+        }
+    }
+
+    [Fact]
+    public async Task RoomOperationsService_GetRoomsForBedAdditionAsync_ExcludesRoomsUnderMaintenance()
+    {
+        await fixture.ResetSampleDataAsync();
+        var admin = await fixture.LoginAsync("admin", "Admin@123");
+        var roomService = new PhongGiuongService(fixture.CreateDb, admin);
+        var roomOps = new RoomOperationsService(fixture.CreateDb, admin);
+
+        // Phòng A1-201 mẫu không có người ở -> chuyển sang "Đang sửa chữa" để kiểm tra lọc.
+        var room = await roomService.GetAsync("A1-201");
+        room.TrangThai = "Đang sửa chữa";
+        await roomService.SaveAsync(room, isNew: false);
+
+        var options = await roomOps.GetRoomsForBedAdditionAsync();
+        Assert.NotEmpty(options);
+        Assert.DoesNotContain(options, x => x.MaPhong == "A1-201");
+        Assert.Contains(options, x => x.MaPhong == "A1-101");
+    }
 }

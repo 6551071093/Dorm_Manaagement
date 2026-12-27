@@ -194,6 +194,10 @@ public sealed class FrmToaNha : Form
         });
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         await ReloadAsync();
+        if (!IsDisposed && !Disposing)
+            MessageBox.Show(this,
+                current is null ? $"Đã thêm tòa nhà {dialog.Value.MaToa}." : $"Đã cập nhật tòa nhà {dialog.Value.MaToa}.",
+                "Tòa nhà", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private async Task DeleteSelectedAsync()
@@ -204,12 +208,11 @@ public sealed class FrmToaNha : Form
         if (MessageBox.Show(this, $"Xóa tòa {row.MaToa}?", "Xác nhận xóa", MessageBoxButtons.YesNo, MessageBoxIcon.Warning) != DialogResult.Yes)
             return;
         _busy = true;
+        var deleted = false;
         try
         {
             await Service.DeleteTowerAsync(row.MaToa);
-            if (IsDisposed || Disposing) return;
-            _busy = false;
-            await ReloadAsync();
+            deleted = true;
         }
         catch (Exception ex)
         {
@@ -218,6 +221,12 @@ public sealed class FrmToaNha : Form
         finally
         {
             _busy = false;
+        }
+        if (deleted && !IsDisposed && !Disposing)
+        {
+            await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã xóa tòa nhà {row.MaToa}.", "Tòa nhà", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
     }
 
@@ -326,6 +335,7 @@ internal sealed class TowerEditDialog : Form
             _saving = true;
             save.Enabled = cancel.Enabled = false;
             UseWaitCursor = true;
+            var saved = false;
             try
             {
                 Value.MaToa = _code.Text.Trim();
@@ -335,9 +345,7 @@ internal sealed class TowerEditDialog : Form
                 Value.TrangThai = _status.Text;
                 Value.GhiChu = _note.Text;
                 await _onSave(Value);
-                if (IsDisposed || Disposing) return;
-                DialogResult = DialogResult.OK;
-                Close();
+                saved = true;
             }
             catch (Exception ex)
             {
@@ -356,6 +364,11 @@ internal sealed class TowerEditDialog : Form
                     save.Enabled = cancel.Enabled = true;
                     UseWaitCursor = false;
                 }
+            }
+            if (saved && !IsDisposed && !Disposing)
+            {
+                DialogResult = DialogResult.OK;
+                Close();
             }
         };
 

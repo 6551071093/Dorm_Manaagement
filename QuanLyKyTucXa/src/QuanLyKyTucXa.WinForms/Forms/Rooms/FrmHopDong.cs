@@ -516,13 +516,11 @@ internal sealed class HandoverDialog:Form
             save.Enabled = false;
             if (cancel is not null) cancel.Enabled = false;
             UseWaitCursor = true;
+            var saved = false;
             try
             {
                 await _onConfirm(this);
-                if (IsDisposed || Disposing) return;
-                _saving = false;
-                DialogResult = DialogResult.OK;
-                Close();
+                saved = true;
             }
             catch (Exception ex)
             {
@@ -540,6 +538,11 @@ internal sealed class HandoverDialog:Form
                     if (cancel is not null) cancel.Enabled = true;
                     UseWaitCursor = false;
                 }
+            }
+            if (saved && !IsDisposed && !Disposing)
+            {
+                DialogResult = DialogResult.OK;
+                Close();
             }
         };
         FormClosing += (_, e) => { if (_saving) e.Cancel = true; };

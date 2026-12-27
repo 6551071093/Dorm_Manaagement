@@ -98,7 +98,7 @@ public sealed class DashboardForm : Form
         };
         _root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
         _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 52F));
-        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 104F));
+        _root.RowStyles.Add(new RowStyle(SizeType.Absolute, 114F));
         _root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
 
         // 1. Header
@@ -190,7 +190,7 @@ public sealed class DashboardForm : Form
         {
             _root.Padding = Space(20, 12, 20, 14);
             _root.RowStyles[0].Height = Px(52);
-            _root.RowStyles[1].Height = Px(104);
+            _root.RowStyles[1].Height = Px(114);
 
             _lblYear.Margin = Space(0, 12, 6, 0);
             _cboYear.Width = Px(90);
@@ -217,7 +217,7 @@ public sealed class DashboardForm : Form
             Dock = DockStyle.Fill,
             BackColor = Color.White,
             Margin = isLast ? Padding.Empty : new Padding(0, 0, 12, 0),
-            Padding = new Padding(12, 10, 12, 8)
+            Padding = new Padding(12, 8, 12, 8)
         };
         card.Paint += (_, e) => DrawSoftBorder(e.Graphics, card.ClientRectangle);
 

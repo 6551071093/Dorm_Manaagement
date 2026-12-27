@@ -151,4 +151,58 @@ public sealed class SinhVienExcelServiceTests
             if (File.Exists(path)) File.Delete(path);
         }
     }
+
+    [Fact]
+    public void Read_WhenFileIsAlreadyOpenedByAnotherProcessWithReadWrite_StillSucceeds()
+    {
+        var path = TempXlsx();
+        try
+        {
+            var students = new List<SinhVien>
+            {
+                new()
+                {
+                    MaSv = "SV2099030",
+                    HoTen = "Lê Đang Mở",
+                    NgaySinh = new DateOnly(2005, 5, 10),
+                    GioiTinh = "Nam",
+                    Cccd = "001205333001",
+                    SoDienThoai = "0988333001",
+                    Email = null,
+                    Lop = "CNTT1-K17",
+                    Khoa = "Công nghệ thông tin",
+                    QueQuan = "Hà Nội",
+                    TrangThai = "Chờ xếp phòng"
+                }
+            };
+            SinhVienExcelService.Write(path, students, template: true);
+
+            using var externalLock = new FileStream(path, FileMode.Open, FileAccess.ReadWrite, FileShare.ReadWrite);
+            var preview = SinhVienExcelService.Read(path);
+
+            Assert.Empty(preview.Errors);
+            Assert.Single(preview.Students);
+            Assert.Equal("SV2099030", preview.Students[0].MaSv);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
+
+    [Fact]
+    public void Read_WhenFileIsCorruptedOrNotValidXlsx_ThrowsFriendlyVietnameseMessage()
+    {
+        var path = TempXlsx();
+        try
+        {
+            File.WriteAllText(path, "Day khong phai file Excel hop le.");
+            var ex = Assert.Throws<InvalidOperationException>(() => SinhVienExcelService.Read(path));
+            Assert.Contains("định dạng Excel", ex.Message, StringComparison.OrdinalIgnoreCase);
+        }
+        finally
+        {
+            if (File.Exists(path)) File.Delete(path);
+        }
+    }
 }

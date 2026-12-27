@@ -448,8 +448,24 @@ public sealed class ThongKeService(
                     progress?.Report((int)((r + 1) * 100L / total));
             }
 
-            sheet.Columns().AdjustToContents();
-            workbook.SaveAs(filePath);
+            try { sheet.Columns().AdjustToContents(); }
+            catch { sheet.Columns(1, Math.Max(1, headers.Length)).Width = 22; }
+
+            var destination = Path.GetFullPath(filePath);
+            var temp = Path.Combine(Path.GetDirectoryName(destination)!, "." + Guid.NewGuid().ToString("N") + ".xlsx");
+            try
+            {
+                workbook.SaveAs(temp);
+                File.Move(temp, destination, true);
+            }
+            catch (IOException ex)
+            {
+                throw new InvalidOperationException("Không thể ghi file Excel vì file đích đang được mở ở chương trình khác. Hãy đóng file rồi thử lại.", ex);
+            }
+            finally
+            {
+                if (File.Exists(temp)) File.Delete(temp);
+            }
             progress?.Report(100);
         });
     }

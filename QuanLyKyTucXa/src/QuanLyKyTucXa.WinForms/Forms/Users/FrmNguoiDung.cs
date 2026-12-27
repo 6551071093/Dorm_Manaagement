@@ -69,6 +69,8 @@ public partial class FrmNguoiDung : Form
             using var dialog = new UserAccountEditDialog(_service, id);
             if (dialog.ShowDialog(this) != DialogResult.OK) return;
             _users = await _service.ListAsync(); ApplyFilter();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, id is null ? "Đã tạo tài khoản mới." : "Đã cập nhật tài khoản.", "Quản lý tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Information);
         });
     }
     private async void Toggle_Click(object? sender, EventArgs e)
@@ -82,6 +84,8 @@ public partial class FrmNguoiDung : Form
             value.Enabled = !value.Enabled;
             await _service.SaveAsync(value);
             _users = await _service.ListAsync(); ApplyFilter();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, value.Enabled ? $"Đã mở khóa tài khoản {selected.Username}." : $"Đã khóa tài khoản {selected.Username}.", "Quản lý tài khoản", MessageBoxButtons.OK, MessageBoxIcon.Information);
         });
     }
     private async void Refresh_Click(object? sender, EventArgs e) => await RefreshViewAsync();

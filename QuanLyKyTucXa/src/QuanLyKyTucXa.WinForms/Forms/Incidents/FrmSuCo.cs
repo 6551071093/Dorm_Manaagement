@@ -337,6 +337,8 @@ public sealed class FrmSuCo : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         await LoadDataAsync();
         SelectIncidentRow(dialog.SavedIncidentId);
+        if (!IsDisposed && !Disposing)
+            MessageBox.Show(this, $"Đã tiếp nhận sự cố #{dialog.SavedIncidentId}.", "Sự cố", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private async Task EditSelectedAsync()
@@ -352,6 +354,8 @@ public sealed class FrmSuCo : Form
         if (dialog.ShowDialog(this) != DialogResult.OK) return;
         await LoadDataAsync();
         SelectIncidentRow(dialog.SavedIncidentId);
+        if (!IsDisposed && !Disposing)
+            MessageBox.Show(this, $"Đã cập nhật sự cố #{row.MaSuCo}.", "Sự cố", MessageBoxButtons.OK, MessageBoxIcon.Information);
     }
 
     private async Task DeleteSelectedAsync()
@@ -371,6 +375,8 @@ public sealed class FrmSuCo : Form
         {
             await Service.DeleteAsync(row.MaSuCo);
             await LoadDataAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã xóa sự cố #{row.MaSuCo}.", "Sự cố", MessageBoxButtons.OK, MessageBoxIcon.Information);
         }
         catch (Exception ex) when (ex is InvalidOperationException or UnauthorizedAccessException)
         {

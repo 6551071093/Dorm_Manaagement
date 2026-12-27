@@ -275,7 +275,12 @@ public sealed class FrmBangGia : Form
             if (!IsDisposed && !Disposing) SetBusy(false);
         }
 
-        if (saved && !IsDisposed && !Disposing) await ReloadAsync();
+        if (saved && !IsDisposed && !Disposing)
+        {
+            await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, model.MaBangGia is null ? $"Đã thêm biểu phí '{dialog.Value.TenDichVu}'." : $"Đã cập nhật biểu phí '{dialog.Value.TenDichVu}'.", "Bảng giá và dịch vụ", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
     }
 
     private async Task ToggleAsync()
@@ -305,7 +310,12 @@ public sealed class FrmBangGia : Form
             if (!IsDisposed && !Disposing) SetBusy(false);
         }
 
-        if (updated && !IsDisposed && !Disposing) await ReloadAsync();
+        if (updated && !IsDisposed && !Disposing)
+        {
+            await ReloadAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã {actionText} dịch vụ '{row.TenDichVu}'.", "Bảng giá và dịch vụ", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
     }
 
     private void SetBusy(bool busy)

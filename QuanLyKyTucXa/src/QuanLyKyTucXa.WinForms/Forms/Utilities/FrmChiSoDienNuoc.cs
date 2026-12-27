@@ -444,7 +444,12 @@ public sealed class FrmChiSoDienNuoc : Form
             if (!IsDisposed && !Disposing) SetBusy(false);
         }
 
-        if (saved && !IsDisposed && !Disposing) await LoadReadingsAsync();
+        if (saved && !IsDisposed && !Disposing)
+        {
+            await LoadReadingsAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, model.MaChiSo is null ? $"Đã ghi chỉ số điện nước phòng {dialog.Value.MaPhong} kỳ {dialog.Value.Thang:00}/{dialog.Value.Nam}." : $"Đã cập nhật chỉ số điện nước phòng {dialog.Value.MaPhong} kỳ {dialog.Value.Thang:00}/{dialog.Value.Nam}.", "Chỉ số điện nước", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
     }
 
     private async Task DeleteAsync()
@@ -473,7 +478,12 @@ public sealed class FrmChiSoDienNuoc : Form
             if (!IsDisposed && !Disposing) SetBusy(false);
         }
 
-        if (deleted && !IsDisposed && !Disposing) await LoadReadingsAsync();
+        if (deleted && !IsDisposed && !Disposing)
+        {
+            await LoadReadingsAsync();
+            if (!IsDisposed && !Disposing)
+                MessageBox.Show(this, $"Đã xóa chỉ số điện nước phòng {row.MaPhong} kỳ {row.Ky}.", "Chỉ số điện nước", MessageBoxButtons.OK, MessageBoxIcon.Information);
+        }
     }
 
     private async Task OpenPriceCatalogAsync()
