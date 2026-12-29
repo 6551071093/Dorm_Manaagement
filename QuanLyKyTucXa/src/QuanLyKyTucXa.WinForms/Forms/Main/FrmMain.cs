@@ -36,6 +36,8 @@ public partial class FrmMain : Form
     private ToolTip? _roomMapToolTip;
     private ToolTip? _dashboardStatsToolTip;
     private Label? _utilityTitle;
+    private TableLayoutPanel? _roomLayout;
+    private Panel? _towerTabsHost;
 
     public FrmMain(string connectionString) : this(connectionString, null) { }
     public FrmMain(string connectionString, AuthSession? session)
@@ -162,14 +164,40 @@ public partial class FrmMain : Form
         var roomCard = MakeDashboardCard(new Padding(20, 16, 20, 14));
         roomCard.Margin = new Padding(0, 0, 12, 0);
         var roomLayout = new TableLayoutPanel { Dock = DockStyle.Fill, ColumnCount = 1, RowCount = 4, BackColor = Color.White, Margin = Padding.Empty };
+        _roomLayout = roomLayout;
         roomLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
         roomLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 24));
         roomLayout.RowStyles.Add(new RowStyle(SizeType.Percent, 100));
         roomLayout.RowStyles.Add(new RowStyle(SizeType.Absolute, 48));
-        var roomHeader = new Panel { Dock = DockStyle.Fill, BackColor = Color.White, Margin = Padding.Empty };
-        lblActivityTitle.Text = "Sơ đồ phòng theo tòa"; lblActivityTitle.Location = new Point(0, 2); lblActivityTitle.Size = new Size(250, 26); lblActivityTitle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
-        _towerTabs.Dock = DockStyle.Right; _towerTabs.Width = 300; _towerTabs.FlowDirection = FlowDirection.LeftToRight; _towerTabs.WrapContents = false; _towerTabs.BackColor = Color.FromArgb(242, 246, 252); _towerTabs.Padding = new Padding(4); _towerTabs.Margin = Padding.Empty;
-        roomHeader.Controls.Add(lblActivityTitle); roomHeader.Controls.Add(_towerTabs);
+        var roomHeader = new TableLayoutPanel
+        {
+            Dock = DockStyle.Fill, ColumnCount = 2, RowCount = 1,
+            BackColor = Color.White, Margin = Padding.Empty, Padding = Padding.Empty
+        };
+        roomHeader.ColumnStyles.Add(new ColumnStyle(SizeType.AutoSize));
+        roomHeader.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        roomHeader.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
+        lblActivityTitle.Text = "Sơ đồ phòng theo tòa";
+        lblActivityTitle.AutoSize = true;
+        lblActivityTitle.Anchor = AnchorStyles.Left;
+        lblActivityTitle.Margin = new Padding(0, 0, 12, 0);
+        lblActivityTitle.Font = new Font("Segoe UI", 11F, FontStyle.Bold);
+        _towerTabsHost = new Panel
+        {
+            Dock = DockStyle.Fill, BackColor = Color.White,
+            Margin = Padding.Empty, Padding = Padding.Empty
+        };
+        _towerTabs.Dock = DockStyle.Right;
+        _towerTabs.FlowDirection = FlowDirection.LeftToRight;
+        _towerTabs.WrapContents = false;
+        _towerTabs.AutoScroll = false;
+        _towerTabs.BackColor = Color.FromArgb(242, 246, 252);
+        _towerTabs.Padding = new Padding(4);
+        _towerTabs.Margin = Padding.Empty;
+        _towerTabsHost.Controls.Add(_towerTabs);
+        _towerTabsHost.Resize += (_, _) => UpdateTowerTabsLayout();
+        roomHeader.Controls.Add(lblActivityTitle, 0, 0);
+        roomHeader.Controls.Add(_towerTabsHost, 1, 0);
         lblSectionSub.Text = "Bấm vào một phòng để mở danh sách quản lý phòng."; lblSectionSub.Dock = DockStyle.Fill; lblSectionSub.Location = Point.Empty; lblSectionSub.Font = new Font("Segoe UI", 8.5F);
         flpRoomMap.Dock = DockStyle.Fill; flpRoomMap.Location = Point.Empty; flpRoomMap.Margin = Padding.Empty; flpRoomMap.Padding = new Padding(0, 6, 0, 0); flpRoomMap.FlowDirection = FlowDirection.TopDown; flpRoomMap.WrapContents = false; flpRoomMap.AutoScroll = true; flpRoomMap.BackColor = Color.White;
         var mapHost = new Panel { Dock = DockStyle.Fill, BackColor = Color.White };
@@ -416,7 +444,7 @@ public partial class FrmMain : Form
             {
                 Text = tower == allTowers ? allTowers : "Tòa " + tower,
                 AutoSize = true, AutoSizeMode = AutoSizeMode.GrowAndShrink,
-                MinimumSize = new Size(76, 32), Padding = new Padding(10, 3, 10, 3),
+                MinimumSize = new Size(64, 32), Padding = new Padding(10, 3, 10, 3),
                 TextAlign = ContentAlignment.MiddleCenter, FlatStyle = FlatStyle.Flat,
                 BackColor = selected ? Color.White : Color.FromArgb(242, 246, 252),
                 ForeColor = selected ? Color.FromArgb(14, 34, 64) : Color.FromArgb(91, 107, 133),
@@ -427,7 +455,8 @@ public partial class FrmMain : Form
             tab.Click += (_, _) => { _selectedTower = tower; PopulateRoomMap(rooms); };
             _towerTabs.Controls.Add(tab);
         }
-        _towerTabs.ResumeLayout();
+        _towerTabs.ResumeLayout(true);
+        UpdateTowerTabsLayout();
         flpRoomMap.SuspendLayout();
         foreach (var control in flpRoomMap.Controls.Cast<Control>().ToArray()) control.Dispose();
         flpRoomMap.Controls.Clear();
@@ -492,6 +521,26 @@ public partial class FrmMain : Form
             flpRoomMap.Controls.Add(row);
         }
         flpRoomMap.ResumeLayout();
+    }
+
+    private void UpdateTowerTabsLayout()
+    {
+        if (_towerTabsHost is null || _roomLayout is null || _towerTabs.Controls.Count == 0) return;
+        var neededWidth = _towerTabs.Padding.Horizontal
+            + _towerTabs.Controls.Cast<Control>()
+                .Sum(c => Math.Max(c.MinimumSize.Width, c.GetPreferredSize(Size.Empty).Width) + c.Margin.Horizontal)
+            + 2;
+        var availableWidth = _towerTabsHost.ClientSize.Width;
+        if (availableWidth <= 0)
+        {
+            _towerTabs.AutoScroll = false;
+            _towerTabs.Width = neededWidth;
+            return;
+        }
+        var needsScroll = neededWidth > availableWidth;
+        _towerTabs.AutoScroll = needsScroll;
+        _towerTabs.Width = needsScroll ? availableWidth : neededWidth;
+        _roomLayout.RowStyles[0].Height = needsScroll ? 44 + SystemInformation.HorizontalScrollBarHeight : 48;
     }
 
 
