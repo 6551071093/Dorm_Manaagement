@@ -72,3 +72,5 @@ appsettings.local.json
 spec.md
 HUONG_DAN_TEST_VA_DEPLOY.md
 spec-ui-dialogs.md
+spec-audit-va-test-cases.md
+README_DATABASE_FIRST.md

@@ -215,6 +215,7 @@ public sealed class FrmGiuong : Form
         finally
         {
             _busy = false;
+            if (!IsDisposed && !Disposing) UpdateEditor();
         }
     }
 
@@ -413,8 +414,11 @@ public sealed class FrmGiuong : Form
 internal sealed class BedPositionDialog : Form
 {
     private readonly ComboBox _room = new() { Dock = DockStyle.Fill, DropDownStyle = ComboBoxStyle.DropDownList, FormattingEnabled = true };
-    private readonly RadioButton _lower = new() { Text = "Tầng dưới", AutoSize = true, Margin = new Padding(14, 8, 28, 0) };
-    private readonly RadioButton _upper = new() { Text = "Tầng trên", AutoSize = true, Margin = new Padding(0, 8, 14, 0) };
+    private readonly RadioButton _lower = new() { Text = "Tầng dưới", AutoSize = true, Checked = true };
+    private readonly RadioButton _upper = new() { Text = "Tầng trên", AutoSize = true };
+    private readonly Label _note = new() { AutoSize = true };
+    private readonly Button _save = new() { Text = "Thêm giường" };
+    private readonly Button _cancel = new() { Text = "Hủy", DialogResult = DialogResult.Cancel };
 
     public string? SelectedRoomId => (_room.SelectedItem as BedAdditionRoomOption)?.MaPhong;
     public string? Position => _lower.Checked ? "Tầng dưới" : _upper.Checked ? "Tầng trên" : null;
@@ -423,9 +427,15 @@ internal sealed class BedPositionDialog : Form
     {
         Text = "Thêm giường mới";
         StandardDialogStyle.ApplyDialogBase(this);
-        ClientSize = new Size(490, 265);
-        MinimumSize = new Size(440, 245);
+        FormBorderStyle = FormBorderStyle.FixedDialog;
 
+        var dpi = DeviceDpi;
+        int Px(int value) => StandardPageStyle.Px(value, dpi);
+
+        ClientSize = new Size(Px(530), Px(235));
+
+        _room.DropDownWidth = Px(400);
+        _room.Margin = new Padding(0, Px(6), 0, Px(8));
         _room.Format += (_, e) =>
         {
             if (e.ListItem is BedAdditionRoomOption r)
@@ -460,53 +470,68 @@ internal sealed class BedPositionDialog : Form
         var root = new TableLayoutPanel
         {
             Dock = DockStyle.Fill,
+            BackColor = StandardPageStyle.PageBack,
             ColumnCount = 1,
-            RowCount = 3,
-            Padding = new Padding(16)
+            RowCount = 2,
+            Padding = new Padding(Px(20), Px(18), Px(20), Px(16))
         };
         root.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
-        root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
         root.RowStyles.Add(new RowStyle(SizeType.Percent, 100F));
         root.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var roomGroup = new GroupBox
+        var fields = new TableLayoutPanel
         {
-            Text = "Chọn phòng *",
             Dock = DockStyle.Top,
             AutoSize = true,
             AutoSizeMode = AutoSizeMode.GrowAndShrink,
-            Padding = new Padding(10, 8, 10, 10),
-            Margin = new Padding(0, 0, 0, 8)
+            BackColor = StandardPageStyle.PageBack,
+            ColumnCount = 2,
+            RowCount = 3,
+            Margin = Padding.Empty
         };
-        roomGroup.Controls.Add(_room);
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Absolute, Px(115)));
+        fields.ColumnStyles.Add(new ColumnStyle(SizeType.Percent, 100F));
+        fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
+        fields.RowStyles.Add(new RowStyle(SizeType.AutoSize));
 
-        var choices = new FlowLayoutPanel
+        var positionFlow = new FlowLayoutPanel
         {
-            Dock = DockStyle.Fill,
+            AutoSize = true,
+            AutoSizeMode = AutoSizeMode.GrowAndShrink,
             WrapContents = false,
-            Padding = new Padding(4)
+            BackColor = StandardPageStyle.PageBack,
+            Margin = new Padding(0, Px(6), 0, Px(8))
         };
-        choices.Controls.Add(_lower);
-        choices.Controls.Add(_upper);
-        var positionGroup = new GroupBox
-        {
-            Text = "Chọn vị trí * (mặc định trạng thái: Trống)",
-            Dock = DockStyle.Fill,
-            Padding = new Padding(8)
-        };
-        positionGroup.Controls.Add(choices);
+        _lower.Margin = new Padding(0, Px(2), Px(24), 0);
+        _upper.Margin = new Padding(0, Px(2), 0, 0);
+        positionFlow.Controls.Add(_lower);
+        positionFlow.Controls.Add(_upper);
+
+        _note.Margin = new Padding(0, Px(8), 0, Px(6));
+
+        fields.Controls.Add(CreateCaption("Phòng *", dpi), 0, 0);
+        fields.Controls.Add(_room, 1, 0);
+        fields.Controls.Add(CreateCaption("Vị trí *", dpi), 0, 1);
+        fields.Controls.Add(positionFlow, 1, 1);
+        fields.Controls.Add(CreateCaption("Trạng thái", dpi), 0, 2);
+        fields.Controls.Add(_note, 1, 2);
 
         var actions = new FlowLayoutPanel { Dock = DockStyle.Fill };
-        StandardDialogStyle.StyleActionBar(actions, DeviceDpi);
-        var cancel = new Button { Text = "Hủy", AutoSize = true, DialogResult = DialogResult.Cancel };
-        var save = new Button { Text = "Thêm giường", AutoSize = true };
-        StandardDialogStyle.StyleSecondaryButton(cancel, DeviceDpi);
-        StandardDialogStyle.StylePrimaryButton(save, DeviceDpi);
-        save.Click += (_, _) =>
+        StandardDialogStyle.StyleActionBar(actions, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_cancel, dpi);
+        StandardDialogStyle.StylePrimaryButton(_save, dpi);
+        _save.Click += (_, _) =>
         {
-            if (SelectedRoomId is null)
+            if (_room.SelectedItem is not BedAdditionRoomOption room)
             {
                 MessageBox.Show(this, "Hãy chọn phòng cần thêm giường.", "Thiếu phòng", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+                _room.Focus();
+                return;
+            }
+            if (room.SoGiuongHienTai >= 8)
+            {
+                MessageBox.Show(this, $"Phòng {room.MaPhong} đã đủ tối đa 8/8 giường. Hãy chọn phòng khác.", "Đã đạt giới hạn", MessageBoxButtons.OK, MessageBoxIcon.Warning);
                 _room.Focus();
                 return;
             }
@@ -519,17 +544,70 @@ internal sealed class BedPositionDialog : Form
             DialogResult = DialogResult.OK;
             Close();
         };
-        StandardDialogStyle.AddActionButtons(actions, DeviceDpi, cancel, save);
+        StandardDialogStyle.AddActionButtons(actions, dpi, _cancel, _save);
 
-        root.Controls.Add(roomGroup, 0, 0);
-        root.Controls.Add(positionGroup, 0, 1);
-        root.Controls.Add(actions, 0, 2);
+        _room.SelectedIndexChanged += (_, _) => UpdateRoomNote();
+        UpdateRoomNote();
+
+        root.Controls.Add(fields, 0, 0);
+        root.Controls.Add(actions, 0, 1);
         Controls.Add(root);
-        AcceptButton = save;
-        CancelButton = cancel;
-        Shown += (_, _) => _lower.Focus();
+        AcceptButton = _save;
+        CancelButton = _cancel;
+
+        void FitDialogHeight()
+        {
+            var currentDpi = DeviceDpi;
+            int Scale(int value) => StandardPageStyle.Px(value, currentDpi);
+            var targetWidth = Scale(530);
+            var contentWidth = Math.Max(Scale(260), targetWidth - root.Padding.Horizontal);
+            fields.PerformLayout();
+            actions.PerformLayout();
+            var fieldsHeight = fields.GetPreferredSize(new Size(contentWidth, 0)).Height;
+            var actionsHeight = actions.GetPreferredSize(new Size(contentWidth, 0)).Height;
+            var targetHeight = root.Padding.Vertical + fieldsHeight + actionsHeight + Scale(14);
+            ClientSize = new Size(targetWidth, targetHeight);
+            MinimumSize = Size;
+        }
+
+        Load += (_, _) => FitDialogHeight();
+        DpiChanged += (_, _) => FitDialogHeight();
+        Shown += (_, _) => _room.Focus();
+    }
+
+    private static Label CreateCaption(string text, int dpi) => new()
+    {
+        Text = text,
+        AutoSize = true,
+        Anchor = AnchorStyles.Left,
+        Margin = new Padding(0, StandardPageStyle.Px(6, dpi), StandardPageStyle.Px(8, dpi), StandardPageStyle.Px(6, dpi))
+    };
+
+    private void UpdateRoomNote()
+    {
+        if (_room.SelectedItem is not BedAdditionRoomOption room)
+        {
+            _note.Text = "Mặc định: Trống";
+            _note.ForeColor = StandardPageStyle.MutedColor;
+            _save.Enabled = false;
+            return;
+        }
+
+        if (room.SoGiuongHienTai >= 8)
+        {
+            _note.Text = "Phòng đã đủ 8/8 giường — hãy chọn phòng khác";
+            _note.ForeColor = StandardPageStyle.BadgeWarningFore;
+            _save.Enabled = false;
+        }
+        else
+        {
+            _note.Text = $"Mặc định: Trống  •  Sau khi thêm: {room.SoGiuongHienTai + 1}/8 giường";
+            _note.ForeColor = StandardPageStyle.MutedColor;
+            _save.Enabled = true;
+        }
     }
 }
+
 internal sealed class RoomAssetsDialog : Form
 {
     private const string DisplayCodeColumn = "DisplayCode";
