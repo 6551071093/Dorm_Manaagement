@@ -60,6 +60,14 @@ public sealed class DatabaseBootstrapIntegrationTests
         var invoiceCount = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.HoaDon");
         Assert.Equal(56, invoiceCount);
 
+        var addedPrograms = await ScalarIntAsync(
+            conn,
+            "SELECT COUNT(*) FROM dbo.DanhMucNganh WHERE MaNganh IN (N'ANH', N'KDQT', N'KTM', N'QLDT')");
+        Assert.Equal(4, addedPrograms);
+
+        var classCount = await ScalarIntAsync(conn, "SELECT COUNT(*) FROM dbo.DanhMucLop");
+        Assert.Equal(176, classCount);
+
         var positiveMonths = 0;
         await using (var cmd = conn.CreateCommand())
         {

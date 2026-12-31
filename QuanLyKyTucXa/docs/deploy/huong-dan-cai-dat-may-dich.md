@@ -16,7 +16,7 @@ Cấu trúc chuẩn của gói bàn giao sau khi giải nén:
 KTXHome_Release\
 ├── app\                              # Chứa QuanLyKyTucXa.WinForms.exe, appsettings.json và các file .dll
 ├── database\
-│   ├── scripts\                      # Bộ script SQL (01, 02, 03, 05, 06, 07) và setup-db-may-dich.ps1
+│   ├── scripts\                      # Bộ script SQL (01, 02, 03, 05, 06, 07, 08) và setup-db-may-dich.ps1
 │   └── snapshots\                    # File dữ liệu bàn giao LatestData.sql
 └── appsettings.local.example.json    # File mẫu cấu hình nếu cần bật gửi Email OTP
 ```
@@ -58,6 +58,7 @@ KTXHome_Release\
      3. `03_StoredProcedures_Views.sql`
      4. `05_LimitRoomCapacity.sql`
      5. Chọn database `QuanLyKTXDB` rồi chạy `database\snapshots\LatestData.sql`
+     6. `08_CompleteAcademicCatalog2026.sql`
 3. Mở file **`KTXHome_Release\app\QuanLyKyTucXa.WinForms.exe`**.
 4. Kiểm tra kết nối lần đầu:
    - Nếu SQL Server là `localhost` (`.`), phần mềm sẽ vào thẳng màn hình **`KTX Home – Đăng nhập`**.
