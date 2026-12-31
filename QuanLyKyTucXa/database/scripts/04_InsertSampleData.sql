@@ -55,12 +55,12 @@ GO
 -- 2. HỒ SƠ SINH VIÊN (SinhVien)
 INSERT INTO dbo.SinhVien (MaSV, HoTen, NgaySinh, GioiTinh, CCCD, SoDienThoai, Email, Lop, Khoa, QueQuan, TrangThai, MaNguoiDung)
 VALUES 
-(N'SV2026001', N'Nguyễn Văn An', '2005-03-15', N'Nam', N'001205012345', N'0987654321', N'an.nv@sinhvien.edu.vn', N'CNTT1-K17', N'Công nghệ thông tin', N'Hà Nội', N'Chờ xếp phòng', 3),
-(N'SV2026002', N'Trần Thị Bình', '2005-08-20', N'Nữ', N'001205012346', N'0987654322', N'binh.tt@sinhvien.edu.vn', N'KT1-K17', N'Kinh tế', N'Nam Định', N'Chờ xếp phòng', 4),
-(N'SV2026003', N'Lê Hoàng Nam', '2005-11-05', N'Nam', N'001205012347', N'0987654323', N'nam.lh@sinhvien.edu.vn', N'KTPM2-K17', N'Công nghệ thông tin', N'Hải Phòng', N'Chờ xếp phòng', 5),
-(N'SV2026004', N'Phạm Minh Đức', '2005-01-12', N'Nam', N'001205012348', N'0987654324', N'duc.pm@sinhvien.edu.vn', N'HTTT1-K17', N'Công nghệ thông tin', N'Bắc Ninh', N'Chờ xếp phòng', NULL),
-(N'SV2026005', N'Vũ Thu Trang', '2005-05-25', N'Nữ', N'001205012349', N'0987654325', N'trang.vt@sinhvien.edu.vn', N'MKT2-K17', N'Quản trị kinh doanh', N'Thái Bình', N'Chờ xếp phòng', NULL),
-(N'SV2026006', N'Đặng Gia Huy', '2006-09-18', N'Nam', N'001206012350', N'0987654326', N'huy.dg@sinhvien.edu.vn', N'KHMT1-K18', N'Công nghệ thông tin', N'Quảng Ninh', N'Chờ xếp phòng', NULL);
+(N'SV2026001', N'Nguyễn Văn An', '2005-03-15', N'Nam', N'001205012345', N'0987654321', N'an.nv@sinhvien.edu.vn', N'CNTT1-K66', N'Kỹ thuật Công nghệ', N'Hà Nội', N'Chờ xếp phòng', 3),
+(N'SV2026002', N'Trần Thị Bình', '2005-08-20', N'Nữ', N'001205012346', N'0987654322', N'binh.tt@sinhvien.edu.vn', N'KTOAN1-K66', N'Kinh tế - Vận tải', N'Nam Định', N'Chờ xếp phòng', 4),
+(N'SV2026003', N'Lê Hoàng Nam', '2005-11-05', N'Nam', N'001205012347', N'0987654323', N'nam.lh@sinhvien.edu.vn', N'CNTT2-K66', N'Kỹ thuật Công nghệ', N'Hải Phòng', N'Chờ xếp phòng', 5),
+(N'SV2026004', N'Phạm Minh Đức', '2005-01-12', N'Nam', N'001205012348', N'0987654324', N'duc.pm@sinhvien.edu.vn', N'CNTT1-K67', N'Kỹ thuật Công nghệ', N'Bắc Ninh', N'Chờ xếp phòng', NULL),
+(N'SV2026005', N'Vũ Thu Trang', '2005-05-25', N'Nữ', N'001205012349', N'0987654325', N'trang.vt@sinhvien.edu.vn', N'QTKD2-K66', N'Kinh tế - Vận tải', N'Thái Bình', N'Chờ xếp phòng', NULL),
+(N'SV2026006', N'Đặng Gia Huy', '2006-09-18', N'Nam', N'001206012350', N'0987654326', N'huy.dg@sinhvien.edu.vn', N'CNTT2-K67', N'Kỹ thuật Công nghệ', N'Quảng Ninh', N'Chờ xếp phòng', NULL);
 GO
 
 -- 3. TÒA NHÀ (ToaNha)
@@ -297,7 +297,11 @@ BEGIN TRY
     (N'CKDL',N'Kỹ thuật cơ khí động lực',N'KTCN'),
     (N'OTO',N'Kỹ thuật ô tô',N'KTCN'),
     (N'DIEN',N'Kỹ thuật điện',N'KTCN'),
-    (N'TDH',N'Kỹ thuật điều khiển và tự động hóa',N'KTCN');
+    (N'TDH',N'Kỹ thuật điều khiển và tự động hóa',N'KTCN'),
+    (N'ANH',N'Ngôn ngữ Anh',N'KHCB'),
+    (N'KDQT',N'Kinh doanh quốc tế',N'KTVT'),
+    (N'KTM',N'Kỹ thuật máy tính (vi mạch bán dẫn)',N'KTCN'),
+    (N'QLDT',N'Quản lý đô thị và công trình',N'CT');
     INSERT dbo.DanhMucNganh(MaNganh,TenNganh,MaKhoa)
     SELECT n.Ma,n.Ten,n.Khoa FROM @Nganh n WHERE NOT EXISTS(SELECT 1 FROM dbo.DanhMucNganh x WHERE x.MaNganh=n.Ma);
     INSERT dbo.DanhMucLop(MaLop,MaNganh,KhoaHoc,LaLopMoPhong)
