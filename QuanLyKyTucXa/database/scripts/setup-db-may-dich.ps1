@@ -1,7 +1,7 @@
 param(
     [string]$ServerInstance = ".",
-    [ValidateSet("Sample", "Latest")]
-    [string]$DataMode = "Sample",
+    [ValidateSet("Latest", "Sample")]
+    [string]$DataMode = "Latest",
     [string]$SqlUser = "",
     [string]$SqlPassword = ""
 )
@@ -15,7 +15,8 @@ if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
     Write-Host "  1. 01_CreateDatabase_Tables.sql"
     Write-Host "  2. 02_CreateIndexes_Triggers.sql"
     Write-Host "  3. 03_StoredProcedures_Views.sql"
-    Write-Host "  4. 04_InsertSampleData.sql (hoac ../snapshots/LatestData.sql tren DB QuanLyKTXDB)"
+    Write-Host "  4. 05_LimitRoomCapacity.sql (tren DB QuanLyKTXDB)"
+    Write-Host "  5. ../snapshots/LatestData.sql (tren DB QuanLyKTXDB)"
     exit 1
 }
 
@@ -57,7 +58,11 @@ Invoke-SqlFile (Join-Path $scriptDir "03_StoredProcedures_Views.sql")
 Invoke-SqlFile (Join-Path $scriptDir '05_LimitRoomCapacity.sql') "QuanLyKTXDB"
 
 if ($DataMode -eq "Sample") {
-    Invoke-SqlFile (Join-Path $scriptDir "04_InsertSampleData.sql")
+    $samplePath = Join-Path $scriptDir "04_InsertSampleData.sql"
+    if (-not (Test-Path $samplePath)) {
+        throw "Goi ban giao nay khong kem 04_InsertSampleData.sql. Hay chay voi -DataMode Latest (mac dinh) de nap snapshots\LatestData.sql."
+    }
+    Invoke-SqlFile $samplePath
 } else {
     Invoke-SqlFile $snapshotPath "QuanLyKTXDB"
 }

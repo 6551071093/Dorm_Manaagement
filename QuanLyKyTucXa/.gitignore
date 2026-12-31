@@ -51,7 +51,7 @@ database/backups/*.bak
 *.ldf
 pictures/
 docs/reports/thanh-vien
-huong-dan-cai-dat-may-dich.md
+huong-dan-build-va-deploy-vs.md
 # Artifacts & publish outputs
 artifacts/publish/*
 !artifacts/publish/.gitkeep
@@ -74,3 +74,4 @@ HUONG_DAN_TEST_VA_DEPLOY.md
 spec-ui-dialogs.md
 spec-audit-va-test-cases.md
 README_DATABASE_FIRST.md
+spec-sua-bao-cao.md

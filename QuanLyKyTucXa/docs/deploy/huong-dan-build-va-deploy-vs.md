@@ -79,13 +79,13 @@ KTXHome_Release/
   - **Cách 1 (Nhanh bằng script):** Mở PowerShell tại `KTXHome_Release\database\scripts\`:
     - Nếu SQL mặc định (`.`):
       ```powershell
-      powershell -ExecutionPolicy Bypass -File .\setup-db-may-dich.ps1 -ServerInstance "." -DataMode Sample
+      powershell -ExecutionPolicy Bypass -File .\setup-db-may-dich.ps1 -ServerInstance "." -DataMode Latest
       ```
     - Nếu SQL Express (`.\SQLEXPRESS`):
       ```powershell
-      powershell -ExecutionPolicy Bypass -File .\setup-db-may-dich.ps1 -ServerInstance ".\SQLEXPRESS" -DataMode Sample
+      powershell -ExecutionPolicy Bypass -File .\setup-db-may-dich.ps1 -ServerInstance ".\SQLEXPRESS" -DataMode Latest
       ```
-    - Nếu muốn nạp dữ liệu bàn giao mới nhất (`LatestData.sql`): đổi `-DataMode Sample` thành **`-DataMode Latest`**.
+    - Mặc định là **`-DataMode Latest`** (nạp `LatestData.sql`); chỉ dùng `-DataMode Sample` khi thư mục `scripts/` có kèm `04_InsertSampleData.sql`.
   - **Cách 2 (Bằng SSMS):** Mở SSMS -> kết nối SQL Server -> mở và chạy lần lượt **`01` → `02` → `03` → `04`** (hoặc thay `04` bằng `LatestData.sql` sau khi chọn dropdown DB `QuanLyKTXDB`).
 - **Bước 3:** Chạy **`KTXHome_Release\app\QuanLyKyTucXa.WinForms.exe`**.
   - Nếu tên instance đúng là `localhost`, app vào thẳng **`KTX Home – Đăng nhập`**.

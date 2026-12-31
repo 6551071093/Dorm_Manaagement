@@ -65,21 +65,28 @@ internal static class Program
                 .Build();
 
             var connectionString = configuration.GetConnectionString("KtxDb");
-            var canConnect = false;
-            string? connectionError = "Thiếu cấu hình chuỗi kết nối 'KtxDb' trong appsettings.json.";
+            var probe = new DatabaseProbeResult(
+                DatabaseProbeStatus.ServerConnectionFailed,
+                "QuanLyKTXDB",
+                "Thiếu cấu hình chuỗi kết nối 'KtxDb' trong appsettings.json.",
+                null);
 
             if (!string.IsNullOrWhiteSpace(connectionString))
             {
-                (canConnect, connectionError) = DbConnectionConfigDialog
-                    .TryConnectAsync(connectionString, timeoutSeconds: 5)
+                probe = DatabaseBootstrapService
+                    .ProbeAsync(connectionString, timeoutSeconds: 5)
                     .GetAwaiter()
                     .GetResult();
             }
 
-            if (!canConnect)
+            if (probe.Status != DatabaseProbeStatus.DatabaseReady)
             {
-                Log.Warning("Không kết nối được SQL Server lúc khởi động: {Error}", connectionError);
-                using var dbDialog = new DbConnectionConfigDialog(connectionString, connectionError);
+                Log.Warning("Không kết nối được database lúc khởi động ({Status}): {Error}", probe.Status, probe.ErrorMessage);
+                using var dbDialog = new DbConnectionConfigDialog(
+                    connectionString,
+                    probe.ErrorMessage,
+                    openedFromLogin: false,
+                    initialProbeStatus: probe.Status);
                 if (dbDialog.ShowDialog() != DialogResult.OK || string.IsNullOrWhiteSpace(dbDialog.ConnectionString))
                 {
                     Log.Information("Người dùng hủy cấu hình kết nối database. Thoát ứng dụng.");
@@ -91,8 +98,9 @@ internal static class Program
             }
 
             // 4. Xây dựng DI Container
+            var connectionState = new DbConnectionState(connectionString!);
             var services = new ServiceCollection();
-            ConfigureServices(services, configuration, connectionString!);
+            ConfigureServices(services, configuration, connectionState);
             using var serviceProvider = services.BuildServiceProvider();
 
             // 5. Vòng lặp Đăng nhập -> FrmMain -> Đăng xuất
@@ -141,11 +149,12 @@ internal static class Program
         }
     }
 
-    private static void ConfigureServices(IServiceCollection services, IConfiguration configuration, string connectionString)
+    private static void ConfigureServices(IServiceCollection services, IConfiguration configuration, DbConnectionState connectionState)
     {
         services.AddSingleton(configuration);
-        services.AddSingleton(connectionString);
-        services.AddSingleton<Func<AppDbContext>>(() => AppDbContextFactory.Create(connectionString));
+        services.AddSingleton(connectionState);
+        services.AddTransient<string>(sp => sp.GetRequiredService<DbConnectionState>().ConnectionString);
+        services.AddSingleton<Func<AppDbContext>>(() => AppDbContextFactory.Create(connectionState.ConnectionString));
 
         // Mail OTP Sender
         services.AddSingleton<IOtpEmailSender>(_ => new SmtpOtpEmailSender(new SmtpOtpOptions(
@@ -162,7 +171,7 @@ internal static class Program
 
         // WinForms Forms
         services.AddTransient<FrmLogin>();
-        services.AddTransient<Func<AuthSession, FrmMain>>(sp => session =>
-            new FrmMain(sp.GetRequiredService<string>(), session));
+        services.AddTransient<Func<AuthSession, FrmMain>>(_ => session =>
+            new FrmMain(connectionState.ConnectionString, session));
     }
 }
