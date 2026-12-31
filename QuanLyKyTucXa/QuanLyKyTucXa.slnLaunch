@@ -1,0 +1,11 @@
+[
+  {
+    "Name": "KTX Home (WinForms)",
+    "Projects": [
+      {
+        "Path": "src\\QuanLyKyTucXa.WinForms\\QuanLyKyTucXa.WinForms.csproj",
+        "Action": "Start"
+      }
+    ]
+  }
+]
