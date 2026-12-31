@@ -4,14 +4,14 @@ partial class FrmLogin
 {
     private System.ComponentModel.IContainer? components;
     private Panel tlpRoot = null!, tlpFields = null!, heading = null!, footer = null!;
-    private Label lblTitle = null!, lblMessage = null!, lblSubtitle = null!, lblUsername = null!, lblPassword = null!, lblFooter = null!, lblSeparator = null!;
+    private Label lblTitle = null!, lblMessage = null!, lblSubtitle = null!, lblUsername = null!, lblPassword = null!, lblFooter = null!, lblSeparator = null!, lblSeparatorDb = null!;
     private Panel flpActions = null!;
     private FlowLayoutPanel flpLinks = null!;
     private LoginActionButton btnSave = null!, btnCancel = null!;
     private LoginInputPanel usernameBox = null!, passwordBox = null!;
     private TextBox txtUsername = null!, txtPassword = null!;
     private CheckBox chkShowPassword = null!;
-    private LinkLabel lnkRegister = null!, lnkForgot = null!;
+    private LinkLabel lnkRegister = null!, lnkForgot = null!, lnkDbConfig = null!;
     private LoginGlyph homeGlyph = null!, usernameGlyph = null!, passwordGlyph = null!;
     protected override void Dispose(bool disposing) { if (disposing) components?.Dispose(); base.Dispose(disposing); }
     private void InitializeComponent()
@@ -19,11 +19,11 @@ partial class FrmLogin
         components = new System.ComponentModel.Container();
         tlpRoot = new Panel(); tlpFields = new Panel(); heading = new Panel(); footer = new Panel();
         lblTitle = new Label(); lblSubtitle = new Label(); lblMessage = new Label(); lblUsername = new Label(); lblPassword = new Label();
-        lblFooter = new Label(); lblSeparator = new Label(); flpActions = new Panel(); flpLinks = new FlowLayoutPanel();
+        lblFooter = new Label(); lblSeparator = new Label(); lblSeparatorDb = new Label(); flpActions = new Panel(); flpLinks = new FlowLayoutPanel();
         btnSave = new LoginActionButton(); btnCancel = new LoginActionButton();
         usernameBox = new LoginInputPanel(); passwordBox = new LoginInputPanel();
         txtUsername = new TextBox(); txtPassword = new TextBox(); chkShowPassword = new CheckBox();
-        lnkRegister = new LinkLabel(); lnkForgot = new LinkLabel();
+        lnkRegister = new LinkLabel(); lnkForgot = new LinkLabel(); lnkDbConfig = new LinkLabel();
         homeGlyph = new LoginGlyph(); usernameGlyph = new LoginGlyph(); passwordGlyph = new LoginGlyph();
         SuspendLayout(); tlpRoot.SuspendLayout(); tlpFields.SuspendLayout(); heading.SuspendLayout(); footer.SuspendLayout();
         usernameBox.SuspendLayout(); passwordBox.SuspendLayout(); flpActions.SuspendLayout(); flpLinks.SuspendLayout();
@@ -46,8 +46,12 @@ partial class FrmLogin
         lnkRegister.TabIndex = 5; lnkRegister.LinkClicked += Register_Click;
         lblSeparator.Text = "•"; lblSeparator.AutoSize = true; lblSeparator.ForeColor = Color.FromArgb(147, 167, 192); lblSeparator.Margin = new Padding(0, 0, 10, 0);
         lnkForgot.Text = "Quên mật khẩu?"; lnkForgot.AutoSize = true; lnkForgot.LinkColor = Color.FromArgb(0, 96, 197);
-        lnkForgot.LinkBehavior = LinkBehavior.HoverUnderline; lnkForgot.Margin = new Padding(0); lnkForgot.TabIndex = 6; lnkForgot.LinkClicked += Forgot_Click;
+        lnkForgot.LinkBehavior = LinkBehavior.HoverUnderline; lnkForgot.Margin = new Padding(0, 0, 10, 0); lnkForgot.TabIndex = 6; lnkForgot.LinkClicked += Forgot_Click;
+        lblSeparatorDb.Text = "•"; lblSeparatorDb.AutoSize = true; lblSeparatorDb.ForeColor = Color.FromArgb(147, 167, 192); lblSeparatorDb.Margin = new Padding(0, 0, 10, 0);
+        lnkDbConfig.Text = "Cấu hình CSDL"; lnkDbConfig.AutoSize = true; lnkDbConfig.LinkColor = Color.FromArgb(0, 96, 197);
+        lnkDbConfig.LinkBehavior = LinkBehavior.HoverUnderline; lnkDbConfig.Margin = new Padding(0); lnkDbConfig.TabIndex = 7; lnkDbConfig.LinkClicked += DbConfig_Click;
         flpLinks.Controls.Add(lnkRegister); flpLinks.Controls.Add(lblSeparator); flpLinks.Controls.Add(lnkForgot);
+        flpLinks.Controls.Add(lblSeparatorDb); flpLinks.Controls.Add(lnkDbConfig);
         footer.Controls.Add(lblFooter); footer.Controls.Add(flpLinks);
         tlpRoot.Dock = DockStyle.Fill; tlpRoot.BackColor = Color.White;
         tlpFields.Location = new Point(52, 22); tlpFields.Size = new Size(606, 320);

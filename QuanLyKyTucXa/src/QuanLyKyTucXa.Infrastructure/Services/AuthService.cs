@@ -20,6 +20,8 @@ public sealed partial class AuthService(Func<AppDbContext> createDb, IOtpEmailSe
             Attempts.TryRemove(username.Trim(), out _);
     }
 
+    public static void ClearAllLoginAttempts() => Attempts.Clear();
+
     public Task SendResetOtpAsync(string email) => RequestPasswordOtpAsync(email);
     public Task ResetPasswordWithOtpAsync(string username, string email, string grant, string newPassword) => ResetPasswordWithGrantAsync(username, email, grant, newPassword);
 

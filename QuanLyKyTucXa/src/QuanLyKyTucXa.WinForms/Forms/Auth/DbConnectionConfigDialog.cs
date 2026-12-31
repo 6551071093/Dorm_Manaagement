@@ -1,13 +1,15 @@
 using System.Text.Json;
 using System.Text.Json.Nodes;
 using Microsoft.Data.SqlClient;
+using QuanLyKyTucXa.Infrastructure.Services;
 using QuanLyKyTucXa.WinForms.Helpers;
+using Serilog;
 
 namespace QuanLyKyTucXa.WinForms.Forms.Auth;
 
 /// <summary>
 /// Hộp thoại cấu hình kết nối SQL Server (hỗ trợ cả SQL cục bộ &amp; mạng LAN)
-/// tự động hiển thị khi ứng dụng không kết nối được database lúc khởi động.
+/// kèm chức năng tự động khởi tạo cấu trúc 22 bảng và nạp dữ liệu bàn giao LatestData.sql.
 /// </summary>
 internal sealed class DbConnectionConfigDialog : Form
 {
@@ -58,13 +60,18 @@ internal sealed class DbConnectionConfigDialog : Form
     private readonly Label _lblStatus = new()
     {
         AutoSize = true,
-        MaximumSize = new Size(590, 0),
+        MaximumSize = new Size(640, 0),
         Margin = new Padding(2, 8, 2, 4)
     };
 
     private readonly Button _btnTest = new()
     {
         Text = "Kiểm tra kết nối"
+    };
+
+    private readonly Button _btnBootstrap = new()
+    {
+        Text = "Khởi tạo / Nạp LatestData"
     };
 
     private readonly Button _btnSave = new()
@@ -79,18 +86,34 @@ internal sealed class DbConnectionConfigDialog : Form
         DialogResult = DialogResult.Cancel
     };
 
+    private readonly bool _openedFromLogin;
+    private readonly DatabaseProbeStatus _initialProbeStatus;
     private bool _busy;
+    private bool _autoPrompted;
 
     public string? ConnectionString { get; private set; }
+    public bool DatabaseInitialized { get; private set; }
 
-    public DbConnectionConfigDialog(string? currentConnectionString, string? initialError)
+    public DbConnectionConfigDialog(
+        string? currentConnectionString,
+        string? initialError,
+        bool openedFromLogin = false,
+        DatabaseProbeStatus initialProbeStatus = DatabaseProbeStatus.ServerConnectionFailed)
     {
+        _openedFromLogin = openedFromLogin;
+        _initialProbeStatus = initialProbeStatus;
+
         Text = "KTX Home – Cấu hình kết nối SQL Server";
         StandardDialogStyle.ApplyDialogBase(this, centerScreen: true);
         FormBorderStyle = FormBorderStyle.FixedDialog;
-        ClientSize = new Size(640, 540);
-        MinimumSize = new Size(540, 460);
+        ClientSize = new Size(690, 555);
+        MinimumSize = new Size(660, 480);
         CancelButton = _btnExit;
+
+        if (_openedFromLogin)
+        {
+            _btnExit.Text = "Đóng";
+        }
 
         _cboServer.Items.AddRange([".", "localhost", @".\SQLEXPRESS", @"(localdb)\MSSQLLocalDB"]);
 
@@ -99,6 +122,10 @@ internal sealed class DbConnectionConfigDialog : Form
         if (!string.IsNullOrWhiteSpace(initialError))
         {
             SetStatus($"Không thể kết nối với cấu hình hiện tại: {initialError}", isError: true);
+        }
+        else if (_openedFromLogin)
+        {
+            SetStatus("Bạn có thể đổi máy chủ SQL Server hoặc bấm \"Khởi tạo / Nạp LatestData\" để nạp lại dữ liệu bàn giao 12 tháng.", isError: false, isNeutral: true);
         }
         else
         {
@@ -112,7 +139,10 @@ internal sealed class DbConnectionConfigDialog : Form
         _radLan.CheckedChanged += (_, _) => UpdateAuthFieldsState();
         _chkShowPassword.CheckedChanged += (_, _) => _txtPassword.UseSystemPasswordChar = !_chkShowPassword.Checked;
         _btnTest.Click += async (_, _) => await TestConnectionClickAsync();
+        _btnBootstrap.Click += async (_, _) => await BootstrapClickAsync();
         _btnSave.Click += async (_, _) => await SaveAndContinueClickAsync();
+        FormClosing += (_, e) => { if (_busy) e.Cancel = true; };
+        Shown += async (_, _) => await AutoPromptIfDatabaseMissingAsync();
     }
 
     private void BuildLayout()
@@ -158,7 +188,7 @@ internal sealed class DbConnectionConfigDialog : Form
         {
             Text = "Thiết lập máy chủ SQL Server chứa database QuanLyKTXDB (lưu vào appsettings.local.json).",
             AutoSize = true,
-            MaximumSize = new Size(StandardPageStyle.Px(590, dpi), 0),
+            MaximumSize = new Size(StandardPageStyle.Px(640, dpi), 0),
             ForeColor = StandardPageStyle.MutedColor,
             Margin = Padding.Empty
         };
@@ -264,8 +294,9 @@ internal sealed class DbConnectionConfigDialog : Form
         StandardDialogStyle.StyleActionBar(buttons, dpi);
         StandardDialogStyle.StylePrimaryButton(_btnSave, dpi);
         StandardDialogStyle.StyleSecondaryButton(_btnTest, dpi);
+        StandardDialogStyle.StyleSecondaryButton(_btnBootstrap, dpi);
         StandardDialogStyle.StyleSecondaryButton(_btnExit, dpi);
-        StandardDialogStyle.AddActionButtons(buttons, dpi, _btnSave, _btnTest, _btnExit);
+        StandardDialogStyle.AddActionButtons(buttons, dpi, _btnSave, _btnTest, _btnBootstrap, _btnExit);
 
         root.Controls.Add(header, 0, 0);
         root.Controls.Add(scroll, 0, 1);
@@ -282,6 +313,33 @@ internal sealed class DbConnectionConfigDialog : Form
         Anchor = AnchorStyles.Left,
         Margin = new Padding(0, 6, 8, 6)
     };
+
+    private async Task AutoPromptIfDatabaseMissingAsync()
+    {
+        if (_autoPrompted || _openedFromLogin || _initialProbeStatus != DatabaseProbeStatus.ServerReadyDatabaseMissing)
+            return;
+
+        _autoPrompted = true;
+        if (!DatabaseBootstrapService.TryFindDatabaseDirectory(null, out _, out _))
+            return;
+
+        if (!TryBuildConnectionString(out var connStr, out _))
+            return;
+
+        var dbName = GetDatabaseName(connStr);
+        var confirm = MessageBox.Show(
+            this,
+            $"Máy chủ SQL Server kết nối thành công nhưng chưa có database '{dbName}'.\n\n" +
+            "Bạn có muốn phần mềm tự động khởi tạo cấu trúc 22 bảng và nạp dữ liệu bàn giao LatestData.sql (579 bản ghi - 12 tháng) ngay bây giờ không?",
+            "Khởi tạo cơ sở dữ liệu tự động",
+            MessageBoxButtons.YesNo,
+            MessageBoxIcon.Question);
+
+        if (confirm != DialogResult.Yes)
+            return;
+
+        await RunBootstrapAsync(connStr, closeAfterSuccess: true);
+    }
 
     private void LoadFromConnectionString(string? currentConnectionString)
     {
@@ -337,6 +395,7 @@ internal sealed class DbConnectionConfigDialog : Form
         _txtPassword.Enabled = !busy && _radLan.Checked;
         _chkShowPassword.Enabled = !busy && _radLan.Checked;
         _btnTest.Enabled = !busy;
+        _btnBootstrap.Enabled = !busy;
         _btnSave.Enabled = !busy;
         _btnExit.Enabled = !busy;
         Cursor = busy ? Cursors.WaitCursor : Cursors.Default;
@@ -414,19 +473,10 @@ internal sealed class DbConnectionConfigDialog : Form
 
         SetBusy(true);
         SetStatus("Đang kiểm tra kết nối tới SQL Server...", isError: false, isNeutral: true);
+        DatabaseProbeResult probe;
         try
         {
-            var (ok, error, version) = await TryConnectCoreAsync(connStr, timeoutSeconds: 5);
-            if (IsDisposed || Disposing) return;
-
-            if (ok)
-            {
-                SetStatus($"Kết nối thành công tới SQL Server (phiên bản {version}).", isError: false);
-            }
-            else
-            {
-                SetStatus(error ?? "Không kết nối được SQL Server.", isError: true);
-            }
+            probe = await DatabaseBootstrapService.ProbeAsync(connStr, timeoutSeconds: 5);
         }
         finally
         {
@@ -435,6 +485,105 @@ internal sealed class DbConnectionConfigDialog : Form
                 SetBusy(false);
             }
         }
+
+        if (IsDisposed || Disposing) return;
+
+        if (probe.Status == DatabaseProbeStatus.DatabaseReady)
+        {
+            SetStatus($"Kết nối thành công tới SQL Server (phiên bản {probe.ServerVersion}).", isError: false);
+            return;
+        }
+
+        if (probe.Status == DatabaseProbeStatus.ServerReadyDatabaseMissing &&
+            DatabaseBootstrapService.TryFindDatabaseDirectory(null, out _, out _))
+        {
+            SetStatus($"Kết nối được SQL Server nhưng chưa có database {probe.DatabaseName}.", isError: true);
+            var confirm = MessageBox.Show(
+                this,
+                $"Kết nối được SQL Server nhưng chưa có database '{probe.DatabaseName}'.\n\n" +
+                "Bạn có muốn tự động khởi tạo cấu trúc 22 bảng và nạp dữ liệu bàn giao LatestData.sql ngay bây giờ không?",
+                "Khởi tạo cơ sở dữ liệu tự động",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm == DialogResult.Yes)
+            {
+                await RunBootstrapAsync(connStr, closeAfterSuccess: false);
+            }
+            return;
+        }
+
+        SetStatus(probe.ErrorMessage ?? "Không kết nối được SQL Server.", isError: true);
+    }
+
+    private async Task BootstrapClickAsync()
+    {
+        if (_busy) return;
+        if (!TryBuildConnectionString(out var connStr, out var buildError))
+        {
+            SetStatus(buildError, isError: true);
+            return;
+        }
+
+        if (!DatabaseBootstrapService.TryFindDatabaseDirectory(null, out _, out var dirError))
+        {
+            SetStatus(dirError, isError: true);
+            MessageBox.Show(this, dirError, "Thiếu thư mục SQL", MessageBoxButtons.OK, MessageBoxIcon.Warning);
+            return;
+        }
+
+        SetBusy(true);
+        SetStatus("Đang kiểm tra trạng thái SQL Server...", isError: false, isNeutral: true);
+        DatabaseProbeResult probe;
+        try
+        {
+            probe = await DatabaseBootstrapService.ProbeAsync(connStr, timeoutSeconds: 5);
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing)
+            {
+                SetBusy(false);
+            }
+        }
+
+        if (IsDisposed || Disposing) return;
+
+        if (probe.Status == DatabaseProbeStatus.ServerConnectionFailed)
+        {
+            SetStatus(probe.ErrorMessage ?? "Không kết nối được SQL Server.", isError: true);
+            return;
+        }
+
+        var server = _cboServer.Text.Trim();
+        DialogResult confirm;
+        if (probe.Status == DatabaseProbeStatus.ServerReadyDatabaseMissing)
+        {
+            confirm = MessageBox.Show(
+                this,
+                $"Máy chủ '{server}' chưa có database '{probe.DatabaseName}'.\n\n" +
+                "Phần mềm sẽ tạo cấu trúc chuẩn 22 bảng và nạp dữ liệu bàn giao LatestData.sql (579 bản ghi - 12 tháng).\n\nTiếp tục?",
+                "Khởi tạo cơ sở dữ liệu",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+        }
+        else
+        {
+            confirm = MessageBox.Show(
+                this,
+                $"Database '{probe.DatabaseName}' đã tồn tại trên máy chủ '{server}'.\n\n" +
+                "Thao tác này sẽ TẠO LẠI cấu trúc chuẩn 22 bảng và XÓA ĐÈ toàn bộ dữ liệu hiện tại bằng bản bàn giao LatestData.sql (579 bản ghi - 12 tháng).\n\n" +
+                "Bạn có chắc chắn muốn tiếp tục không?",
+                "Xác nhận nạp đè LatestData.sql",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Warning,
+                MessageBoxDefaultButton.Button2);
+        }
+
+        if (confirm != DialogResult.Yes)
+            return;
+
+        await RunBootstrapAsync(connStr, closeAfterSuccess: false);
     }
 
     private async Task SaveAndContinueClickAsync()
@@ -448,27 +597,117 @@ internal sealed class DbConnectionConfigDialog : Form
 
         SetBusy(true);
         SetStatus("Đang xác minh kết nối trước khi lưu...", isError: false, isNeutral: true);
+        DatabaseProbeResult probe;
         try
         {
-            var (ok, error, _) = await TryConnectCoreAsync(connStr, timeoutSeconds: 5);
-            if (IsDisposed || Disposing) return;
-
-            if (!ok)
+            probe = await DatabaseBootstrapService.ProbeAsync(connStr, timeoutSeconds: 5);
+        }
+        finally
+        {
+            if (!IsDisposed && !Disposing)
             {
-                SetStatus(error ?? "Không thể kết nối SQL Server. Vui lòng kiểm tra lại thông tin.", isError: true);
-                return;
+                SetBusy(false);
             }
+        }
 
+        if (IsDisposed || Disposing) return;
+
+        if (probe.Status == DatabaseProbeStatus.ServerReadyDatabaseMissing &&
+            DatabaseBootstrapService.TryFindDatabaseDirectory(null, out _, out _))
+        {
+            SetStatus($"Kết nối được SQL Server nhưng chưa có database {probe.DatabaseName}.", isError: true);
+            var confirm = MessageBox.Show(
+                this,
+                $"Kết nối được SQL Server nhưng chưa có database '{probe.DatabaseName}'.\n\n" +
+                "Bạn có muốn tự động khởi tạo cấu trúc 22 bảng và nạp dữ liệu bàn giao LatestData.sql ngay rồi tiếp tục đăng nhập không?",
+                "Khởi tạo cơ sở dữ liệu tự động",
+                MessageBoxButtons.YesNo,
+                MessageBoxIcon.Question);
+
+            if (confirm == DialogResult.Yes)
+            {
+                await RunBootstrapAsync(connStr, closeAfterSuccess: true);
+            }
+            return;
+        }
+
+        if (probe.Status != DatabaseProbeStatus.DatabaseReady)
+        {
+            SetStatus(probe.ErrorMessage ?? "Không thể kết nối SQL Server. Vui lòng kiểm tra lại thông tin.", isError: true);
+            return;
+        }
+
+        try
+        {
             SaveConnectionStringToLocalSettings(connStr);
             ConnectionString = connStr;
+            _busy = false;
             DialogResult = DialogResult.OK;
             Close();
         }
         catch (Exception ex)
         {
+            SetStatus($"Kết nối được nhưng không lưu được appsettings.local.json: {ex.Message}", isError: true);
+        }
+    }
+
+    private async Task RunBootstrapAsync(string connStr, bool closeAfterSuccess)
+    {
+        SetBusy(true);
+        var progress = new Progress<string>(msg =>
+        {
             if (!IsDisposed && !Disposing)
             {
-                SetStatus($"Kết nối được nhưng không lưu được appsettings.local.json: {ex.Message}", isError: true);
+                SetStatus(msg, isError: false, isNeutral: true);
+            }
+        });
+
+        try
+        {
+            await DatabaseBootstrapService.InitializeLatestDatabaseAsync(
+                connStr,
+                baseDirectory: null,
+                progress: progress);
+
+            if (IsDisposed || Disposing) return;
+
+            SaveConnectionStringToLocalSettings(connStr);
+            ConnectionString = connStr;
+            DatabaseInitialized = true;
+
+            var dbName = GetDatabaseName(connStr);
+            Log.Information("Đã khởi tạo database {Database} và nạp LatestData.sql từ hộp thoại cấu hình.", dbName);
+
+            SetStatus($"Đã khởi tạo database {dbName} và nạp LatestData.sql thành công.", isError: false);
+
+            if (closeAfterSuccess)
+            {
+                _busy = false;
+                DialogResult = DialogResult.OK;
+                Close();
+                return;
+            }
+
+            MessageBox.Show(
+                this,
+                $"Đã khởi tạo thành công cấu trúc 22 bảng và nạp dữ liệu bàn giao LatestData.sql vào database '{dbName}'.\n\n" +
+                "Tài khoản demo: admin / Admin@123 | nhanvien01 / NhanVien@123 | sv2026001 / SinhVien@123",
+                "Khởi tạo thành công",
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
+        }
+        catch (Exception ex)
+        {
+            Log.Error(ex, "Lỗi tự động khởi tạo database từ hộp thoại cấu hình");
+            if (!IsDisposed && !Disposing)
+            {
+                SetStatus(ex.Message, isError: true);
+                MessageBox.Show(
+                    this,
+                    ex.Message,
+                    "Khởi tạo cơ sở dữ liệu thất bại",
+                    MessageBoxButtons.OK,
+                    MessageBoxIcon.Error);
             }
         }
         finally
@@ -477,6 +716,19 @@ internal sealed class DbConnectionConfigDialog : Form
             {
                 SetBusy(false);
             }
+        }
+    }
+
+    private static string GetDatabaseName(string connectionString)
+    {
+        try
+        {
+            var builder = new SqlConnectionStringBuilder(connectionString);
+            return string.IsNullOrWhiteSpace(builder.InitialCatalog) ? "QuanLyKTXDB" : builder.InitialCatalog.Trim();
+        }
+        catch
+        {
+            return "QuanLyKTXDB";
         }
     }
 
@@ -509,40 +761,7 @@ internal sealed class DbConnectionConfigDialog : Form
 
     public static async Task<(bool Ok, string? Error)> TryConnectAsync(string connectionString, int timeoutSeconds = 5)
     {
-        var (ok, error, _) = await TryConnectCoreAsync(connectionString, timeoutSeconds);
-        return (ok, error);
+        var probe = await DatabaseBootstrapService.ProbeAsync(connectionString, timeoutSeconds);
+        return (probe.Status == DatabaseProbeStatus.DatabaseReady, probe.ErrorMessage);
     }
-
-    private static async Task<(bool Ok, string? Error, string? Version)> TryConnectCoreAsync(
-        string connectionString,
-        int timeoutSeconds)
-    {
-        try
-        {
-            var builder = new SqlConnectionStringBuilder(connectionString)
-            {
-                ConnectTimeout = timeoutSeconds
-            };
-
-            await using var conn = new SqlConnection(builder.ConnectionString);
-            await conn.OpenAsync();
-            return (true, null, conn.ServerVersion);
-        }
-        catch (SqlException ex)
-        {
-            return (false, FormatSqlError(ex), null);
-        }
-        catch (Exception ex)
-        {
-            return (false, ex.Message, null);
-        }
-    }
-
-    private static string FormatSqlError(SqlException ex) => ex.Number switch
-    {
-        4060 => "Kết nối được SQL Server nhưng không tìm thấy database QuanLyKTXDB (hoặc tài khoản chưa có quyền truy cập). Hãy nạp script SQL trước.",
-        18456 => "Sai tài khoản hoặc mật khẩu SQL Server (Error 18456).",
-        2 or 53 or -1 => "Không tìm thấy máy chủ SQL Server. Kiểm tra tên Server/IP, dịch vụ SQL Server (MSSQLSERVER) đã chạy chưa, hoặc Firewall cổng 1433.",
-        _ => $"Lỗi SQL Server ({ex.Number}): {ex.Message}"
-    };
 }
