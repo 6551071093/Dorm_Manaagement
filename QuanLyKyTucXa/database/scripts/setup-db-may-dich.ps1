@@ -17,6 +17,7 @@ if (-not (Get-Command sqlcmd -ErrorAction SilentlyContinue)) {
     Write-Host "  3. 03_StoredProcedures_Views.sql"
     Write-Host "  4. 05_LimitRoomCapacity.sql (tren DB QuanLyKTXDB)"
     Write-Host "  5. ../snapshots/LatestData.sql (tren DB QuanLyKTXDB)"
+    Write-Host "  6. 08_CompleteAcademicCatalog2026.sql (tren DB QuanLyKTXDB)"
     exit 1
 }
 
@@ -65,6 +66,11 @@ if ($DataMode -eq "Sample") {
     Invoke-SqlFile $samplePath
 } else {
     Invoke-SqlFile $snapshotPath "QuanLyKTXDB"
+}
+
+$catalog2026Path = Join-Path $scriptDir "08_CompleteAcademicCatalog2026.sql"
+if (Test-Path $catalog2026Path) {
+    Invoke-SqlFile $catalog2026Path "QuanLyKTXDB"
 }
 
 Write-Host ""

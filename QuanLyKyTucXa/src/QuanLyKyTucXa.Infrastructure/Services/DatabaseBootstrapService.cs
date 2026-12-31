@@ -324,6 +324,11 @@ public static class DatabaseBootstrapService
             plan.Add(("Áp dụng giới hạn sức chứa phòng (05_LimitRoomCapacity.sql)", limitScript));
 
         plan.Add(("Nạp dữ liệu bàn giao 12 tháng (LatestData.sql)", Path.Combine(databaseDir, "snapshots", "LatestData.sql")));
+
+        var catalogScript = Path.Combine(scriptsDir, "08_CompleteAcademicCatalog2026.sql");
+        if (File.Exists(catalogScript))
+            plan.Add(("Đồng bộ danh mục Khoa/Ngành/Lớp 2026 (08_CompleteAcademicCatalog2026.sql)", catalogScript));
+
         return plan;
     }
 
